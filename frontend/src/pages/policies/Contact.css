@@ -1,27 +1,27 @@
-.contact-page-wrapper {
+.contact-page-root .contact-page-wrapper {
   background: #0f172a;
   color: #f1f5f9;
   min-height: 100vh;
   font-family: inherit;
 }
 
-.contact-hero {
+.contact-page-root .contact-hero {
   background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   padding: 56px 20px 48px;
 }
 
-.text-center {
+.contact-page-root .text-center {
   text-align: center;
 }
 
-.contact-container {
+.contact-page-root .contact-container {
   max-width: 1140px;
   margin: 0 auto;
   padding: 0 16px;
 }
 
-.contact-pill {
+.contact-page-root .contact-pill {
   display: inline-block;
   background: rgba(248, 113, 113, 0.15);
   border: 1px solid rgba(248, 113, 113, 0.35);
@@ -34,7 +34,7 @@
   margin-bottom: 16px;
 }
 
-.contact-hero h1 {
+.contact-page-root .contact-hero h1 {
   font-size: 2.2rem;
   font-weight: 800;
   color: #fff;
@@ -42,7 +42,7 @@
   letter-spacing: -0.5px;
 }
 
-.contact-subtitle {
+.contact-page-root .contact-subtitle {
   font-size: 1rem;
   color: #94a3b8;
   max-width: 640px;
@@ -50,18 +50,18 @@
   line-height: 1.5;
 }
 
-.contact-main-layout {
+.contact-page-root .contact-main-layout {
   display: flex;
   justify-content: center;
   padding-top: 48px;
   padding-bottom: 80px;
 }
 
-.contact-form-col {
+.contact-page-root .contact-form-col {
   width: 100%;
   max-width: 680px;
 }
-.contact-form-card {
+.contact-page-root .contact-form-card {
   background: #1e293b;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 20px;
@@ -69,24 +69,24 @@
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
 }
 
-.contact-form-card h3 {
+.contact-page-root .contact-form-card h3 {
   font-size: 1.3rem;
   font-weight: 800;
   color: #fff;
   margin: 0 0 6px;
 }
 
-.form-desc {
+.contact-page-root .form-desc {
   font-size: 0.88rem;
   color: #94a3b8;
   margin: 0 0 24px;
 }
 
-.form-group-field {
+.contact-page-root .form-group-field {
   margin-bottom: 18px;
 }
 
-.form-group-field label {
+.contact-page-root .form-group-field label {
   display: block;
   font-size: 0.8rem;
   font-weight: 700;
@@ -94,17 +94,17 @@
   margin-bottom: 6px;
 }
 
-.req {
+.contact-page-root .req {
   color: #f87171;
 }
 
-.form-row-grid {
+.contact-page-root .form-row-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
 }
 
-.custom-input {
+.contact-page-root .custom-input {
   width: 100%;
   padding: 12px 14px;
   background: #0f172a;
@@ -118,16 +118,16 @@
   font-family: inherit;
 }
 
-.custom-input:focus {
+.contact-page-root .custom-input:focus {
   border-color: #f87171;
   box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.2);
 }
 
-.custom-textarea {
+.contact-page-root .custom-textarea {
   resize: vertical;
 }
 
-.btn-submit-contact {
+.contact-page-root .btn-submit-contact {
   width: 100%;
   padding: 14px 20px;
   background: linear-gradient(135deg, #e5464f, #d13038);
@@ -141,35 +141,35 @@
   transition: all 0.2s;
 }
 
-.btn-submit-contact:hover:not(:disabled) {
+.contact-page-root .btn-submit-contact:hover:not(:disabled) {
   transform: translateY(-2px);
   box-shadow: 0 10px 26px rgba(229, 70, 79, 0.45);
 }
 
-.btn-submit-contact:disabled {
+.contact-page-root .btn-submit-contact:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
 
-.btn-inner-content {
+.contact-page-root .btn-inner-content {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
 }
 
-.btn-inner-content .material-icons {
+.contact-page-root .btn-inner-content .material-icons {
   font-size: 1.1rem;
 }
 
-.submitting-state {
+.contact-page-root .submitting-state {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
 }
 
-.chk-spin {
+.contact-page-root .chk-spin {
   width: 16px;
   height: 16px;
   border: 2px solid rgba(255, 255, 255, 0.3);
@@ -183,7 +183,7 @@
   to { transform: rotate(360deg); }
 }
 
-.alert-success-box {
+.contact-page-root .alert-success-box {
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -195,18 +195,18 @@
   margin-bottom: 20px;
 }
 
-.alert-success-box .material-icons {
+.contact-page-root .alert-success-box .material-icons {
   font-size: 1.3rem;
   margin-top: 2px;
 }
 
-.alert-success-box p {
+.contact-page-root .alert-success-box p {
   margin: 4px 0 0;
   font-size: 0.82rem;
   color: #cbd5e1;
 }
 
-.alert-error-box {
+.contact-page-root .alert-error-box {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -220,11 +220,11 @@
 }
 
 @media (max-width: 860px) {
-  .contact-main-layout {
+  .contact-page-root .contact-main-layout {
     grid-template-columns: 1fr;
     gap: 28px;
   }
-  .form-row-grid {
+  .contact-page-root .form-row-grid {
     grid-template-columns: 1fr;
   }
 }

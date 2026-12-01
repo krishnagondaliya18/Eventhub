@@ -1,20 +1,20 @@
-.page-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; }
-.page-top h1 { font-size: 26px; }
-.event-cell { display: flex; align-items: center; gap: 10px; }
-.ev-thumb { width: 40px; height: 30px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
-.action-btns { display: flex; gap: 6px; align-items: center; }
-.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.check-group { display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding-bottom: 4px; }
-.check-label { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.admin-events-root .page-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 14px; }
+.admin-events-root .page-top h1 { font-size: clamp(20px, 4vw, 26px); }
+.admin-events-root .event-cell { display: flex; align-items: center; gap: 10px; }
+.admin-events-root .ev-thumb { width: 40px; height: 30px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
+.admin-events-root .action-btns { display: flex; gap: 6px; align-items: center; }
+.admin-events-root .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.admin-events-root .check-group { display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding-bottom: 4px; }
+.admin-events-root .check-label { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 
-.filter-tabs-row {
+.admin-events-root .filter-tabs-row {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 20px;
 }
 
-.filter-pill {
+.admin-events-root .filter-pill {
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text-muted);
@@ -26,23 +26,23 @@
   transition: all 0.2s;
 }
 
-.filter-pill:hover {
+.admin-events-root .filter-pill:hover {
   background: var(--surface2);
-  color: #fff;
+  color: var(--text);
 }
 
-.filter-pill.active {
+.admin-events-root .filter-pill.active {
   background: var(--primary);
   border-color: var(--primary);
   color: #fff;
 }
 
-.filter-pill.pill-pending.active {
+.admin-events-root .filter-pill.pill-pending.active {
   background: #f59e0b;
   border-color: #f59e0b;
 }
 
-.organizer-tag {
+.admin-events-root .organizer-tag {
   font-size: 0.82rem;
   font-weight: 600;
   color: #60a5fa;
@@ -51,72 +51,83 @@
   border-radius: 6px;
 }
 
-.badge-danger {
+.admin-events-root .badge-danger {
   background: rgba(239, 68, 68, 0.15);
   color: #f87171;
   border: 1px solid rgba(239, 68, 68, 0.3);
 }
 
-.badge-warning {
+.admin-events-root .badge-warning {
   background: rgba(245, 158, 11, 0.15);
   color: #fbbf24;
   border: 1px solid rgba(245, 158, 11, 0.3);
 }
 
-.btn-approve {
+.admin-events-root .btn-approve {
   background: #16a34a !important;
   color: #fff !important;
   font-weight: 700;
   padding: 4px 10px;
 }
 
-.btn-reject {
+.admin-events-root .btn-reject {
   background: #dc2626 !important;
   color: #fff !important;
   font-weight: 700;
   padding: 4px 10px;
 }
 
-.btn-edit-act {
+.admin-events-root .btn-edit-act {
   background: #0284c7 !important;
   color: #fff !important;
   padding: 4px 10px;
 }
 
-.btn-del-act {
+.admin-events-root .btn-del-act {
   background: #e11d48 !important;
   color: #fff !important;
   padding: 4px 10px;
 }
 
-.btn-cancel-act {
+.admin-events-root .btn-cancel-act {
   background: #ea580c !important;
   color: #fff !important;
   font-weight: 700;
   padding: 4px 10px;
 }
 
-.filter-pill.pill-cancelled.active {
+.admin-events-root .filter-pill.pill-cancelled.active {
   background: #ea580c;
   border-color: #ea580c;
 }
 
 /* Modal styles */
-.modal-overlay {
+.admin-events-root .modal-overlay {
   position: fixed; inset: 0;
   background: rgba(0,0,0,0.5); backdrop-filter: blur(4px);
   z-index: 999; display: flex; align-items: center; justify-content: center; padding: 20px;
 }
-.modal {
+.admin-events-root .modal {
   background: var(--surface); border-radius: var(--radius-lg);
   width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto;
   box-shadow: var(--shadow-lg); animation: fadeIn 0.2s ease;
 }
-.modal-lg { max-width: 700px; }
-.modal-header { display: flex; justify-content: space-between; align-items: center; padding: 24px 28px 0; }
-.modal-header h2 { font-size: 20px; }
-.modal-close { background: none; border: none; cursor: pointer; color: var(--text-muted); display: flex; border-radius: 6px; padding: 4px; }
-.modal-close:hover { background: var(--surface2); }
-.modal-body { padding: 20px 28px 28px; }
-.modal-footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
-textarea.form-control { resize: vertical; min-height: 80px; }
+.admin-events-root .modal-lg { max-width: 700px; }
+.admin-events-root .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 24px 28px 0; }
+.admin-events-root .modal-header h2 { font-size: 20px; }
+.admin-events-root .modal-close { background: none; border: none; cursor: pointer; color: var(--text-muted); display: flex; border-radius: 6px; padding: 4px; }
+.admin-events-root .modal-close:hover { background: var(--surface2); }
+.admin-events-root .modal-body { padding: 20px 28px 28px; }
+.admin-events-root .modal-footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+.admin-events-root textarea.form-control { resize: vertical; min-height: 80px; }
+@media (max-width: 640px) {
+  .admin-events-root .form-row { grid-template-columns: 1fr; }
+  .admin-events-root .modal-header { padding: 18px 18px 0; }
+  .admin-events-root .modal-body { padding: 16px 18px 22px; }
+  .admin-events-root .modal-footer { flex-direction: column-reverse; }
+  .admin-events-root .modal-footer .btn { width: 100%; justify-content: center; }
+  .admin-events-root .page-top .btn { width: 100%; justify-content: center; }
+  .admin-events-root .filter-tabs-row { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; scrollbar-width: none; }
+  .admin-events-root .filter-tabs-row::-webkit-scrollbar { display: none; }
+  .admin-events-root .filter-pill { flex-shrink: 0; white-space: nowrap; }
+}

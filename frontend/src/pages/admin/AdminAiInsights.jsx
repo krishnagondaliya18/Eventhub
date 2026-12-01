@@ -59,7 +59,7 @@ export const AdminAiInsights = () => {
   };
 
   return (
-    <div className="page-enter">
+    <div className="page-enter admin-ai-insights-root">
       {/* TOP HEADER */}
       <div className="ai-header-bar">
         <div>

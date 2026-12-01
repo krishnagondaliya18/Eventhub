@@ -1,24 +1,24 @@
-.policy-page-wrapper {
+.refund-page-root .policy-page-wrapper {
   background: #0f172a;
   color: #f1f5f9;
   min-height: 100vh;
   font-family: inherit;
 }
 
-.policy-hero {
+.refund-page-root .policy-hero {
   background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   padding: 56px 20px 48px;
   text-align: center;
 }
 
-.policy-container {
+.refund-page-root .policy-container {
   max-width: 960px;
   margin: 0 auto;
   padding: 0 16px;
 }
 
-.policy-pill {
+.refund-page-root .policy-pill {
   display: inline-block;
   background: rgba(34, 197, 94, 0.15);
   border: 1px solid rgba(34, 197, 94, 0.35);
@@ -31,7 +31,7 @@
   margin-bottom: 16px;
 }
 
-.policy-hero h1 {
+.refund-page-root .policy-hero h1 {
   font-size: 2.2rem;
   font-weight: 800;
   color: #fff;
@@ -39,7 +39,7 @@
   letter-spacing: -0.5px;
 }
 
-.policy-subtitle {
+.refund-page-root .policy-subtitle {
   font-size: 1rem;
   color: #94a3b8;
   max-width: 680px;
@@ -47,18 +47,18 @@
   line-height: 1.5;
 }
 
-.last-updated {
+.refund-page-root .last-updated {
   font-size: 0.8rem;
   color: #64748b;
   font-weight: 600;
 }
 
-.policy-content-layout {
+.refund-page-root .policy-content-layout {
   padding-top: 40px;
   padding-bottom: 60px;
 }
 
-.policy-card {
+.refund-page-root .policy-card {
   background: #1e293b;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 20px;
@@ -66,7 +66,7 @@
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
 }
 
-.policy-highlight-banner {
+.refund-page-root .policy-highlight-banner {
   display: flex;
   align-items: center;
   gap: 18px;
@@ -77,7 +77,7 @@
   margin-bottom: 32px;
 }
 
-.banner-icon {
+.refund-page-root .banner-icon {
   width: 48px;
   height: 48px;
   border-radius: 50%;
@@ -89,33 +89,33 @@
   flex-shrink: 0;
 }
 
-.banner-icon .material-icons {
+.refund-page-root .banner-icon .material-icons {
   font-size: 1.8rem;
 }
 
-.banner-text h3 {
+.refund-page-root .banner-text h3 {
   margin: 0 0 4px;
   color: #4ade80;
   font-size: 1.15rem;
   font-weight: 800;
 }
 
-.banner-text p {
+.refund-page-root .banner-text p {
   margin: 0;
   font-size: 0.92rem;
   color: #cbd5e1;
   line-height: 1.5;
 }
 
-.policy-section {
+.refund-page-root .policy-section {
   margin-bottom: 32px;
 }
 
-.policy-section:last-child {
+.refund-page-root .policy-section:last-child {
   margin-bottom: 0;
 }
 
-.policy-section h2 {
+.refund-page-root .policy-section h2 {
   font-size: 1.25rem;
   font-weight: 700;
   color: #4ade80;
@@ -125,41 +125,40 @@
   gap: 8px;
 }
 
-.policy-section p {
+.refund-page-root .policy-section p {
   font-size: 0.95rem;
   line-height: 1.7;
   color: #cbd5e1;
   margin: 0 0 12px;
 }
 
-.policy-section ul,
-.ordered-steps {
+.refund-page-root .policy-section ul, .refund-page-root .ordered-steps {
   padding-left: 20px;
   margin: 0 0 12px;
 }
 
-.policy-section li {
+.refund-page-root .policy-section li {
   font-size: 0.92rem;
   line-height: 1.7;
   color: #cbd5e1;
   margin-bottom: 10px;
 }
 
-.policy-section strong {
+.refund-page-root .policy-section strong {
   color: #fff;
 }
 
-.text-link {
+.refund-page-root .text-link {
   color: #60a5fa;
   text-decoration: underline;
   font-weight: 600;
 }
 
-.text-link:hover {
+.refund-page-root .text-link:hover {
   color: #93c5fd;
 }
 
-.contact-highlight-box {
+.refund-page-root .contact-highlight-box {
   background: #0f172a;
   border: 1px solid rgba(34, 197, 94, 0.25);
   border-radius: 14px;
@@ -167,35 +166,35 @@
   margin-top: 36px;
 }
 
-.contact-highlight-box h3 {
+.refund-page-root .contact-highlight-box h3 {
   margin: 0 0 12px;
   color: #4ade80;
   font-size: 1.1rem;
   font-weight: 700;
 }
 
-.contact-highlight-box p {
+.refund-page-root .contact-highlight-box p {
   margin: 0 0 8px;
 }
 
-.contact-highlight-box a {
+.refund-page-root .contact-highlight-box a {
   color: #60a5fa;
   text-decoration: none;
   font-weight: 600;
 }
 
-.contact-highlight-box a:hover {
+.refund-page-root .contact-highlight-box a:hover {
   text-decoration: underline;
 }
 
 @media (max-width: 768px) {
-  .policy-hero h1 {
+  .refund-page-root .policy-hero h1 {
     font-size: 1.7rem;
   }
-  .policy-card {
+  .refund-page-root .policy-card {
     padding: 24px 18px;
   }
-  .policy-highlight-banner {
+  .refund-page-root .policy-highlight-banner {
     flex-direction: column;
     text-align: center;
   }

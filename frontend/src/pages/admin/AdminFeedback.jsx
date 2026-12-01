@@ -32,7 +32,7 @@ export const AdminFeedback = () => {
   };
 
   return (
-    <div className="page-enter">
+    <div className="page-enter admin-feedback-root">
       <div className="page-top">
         <h1>Feedback</h1>
         <p className="text-muted">User ratings and platform comments</p>

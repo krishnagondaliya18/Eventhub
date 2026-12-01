@@ -177,7 +177,7 @@ export const AdminEventList = () => {
   };
 
   return (
-    <div className="page-enter">
+    <div className="page-enter admin-events-root">
       <div className="page-top">
         <div>
           <h1>Event Management</h1>

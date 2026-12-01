@@ -36,7 +36,7 @@ export const AdminDashboard = () => {
   };
 
   return (
-    <div className="page-enter">
+    <div className="page-enter admin-dashboard-root">
       <div className="page-header">
         <h1>Dashboard</h1>
         <p className="text-muted">Welcome back, Admin</p>

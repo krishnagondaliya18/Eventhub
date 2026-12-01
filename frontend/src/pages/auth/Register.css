@@ -1,14 +1,14 @@
 @import './Login.css';
-.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.auth-page .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 
-.role-selector-grid {
+.auth-page .role-selector-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
   margin-top: 6px;
 }
 
-.role-card {
+.auth-page .role-card {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -21,43 +21,42 @@
   user-select: none;
 }
 
-.role-card:hover {
+.auth-page .role-card:hover {
   border-color: rgba(239, 68, 68, 0.4);
   background: #162036;
 }
 
-.role-card.selected {
+.auth-page .role-card.selected {
   border-color: #ef4444;
   background: rgba(239, 68, 68, 0.12);
   box-shadow: 0 0 0 1px #ef4444;
 }
 
-.role-icon {
+.auth-page .role-icon {
   font-size: 1.6rem;
   flex-shrink: 0;
 }
 
-.role-card strong {
+.auth-page .role-card strong {
   display: block;
   font-size: 0.88rem;
   color: #fff;
   font-weight: 700;
 }
 
-.role-card p {
+.auth-page .role-card p {
   margin: 2px 0 0;
   font-size: 0.72rem;
   color: #94a3b8;
   line-height: 1.2;
 }
 
-.hidden-radio {
+.auth-page .hidden-radio {
   display: none;
 }
 
 @media (max-width: 480px) {
-  .form-row,
-  .role-selector-grid {
+  .auth-page .form-row, .auth-page .role-selector-grid {
     grid-template-columns: 1fr;
   }
 }

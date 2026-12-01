@@ -9,6 +9,7 @@ export const AdminLayout = () => {
   const navigate = useNavigate();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [pendingEventsCount, setPendingEventsCount] = useState(0);
   const [pendingQueriesCount, setPendingQueriesCount] = useState(0);
 
@@ -39,12 +40,24 @@ export const AdminLayout = () => {
 
   return (
     <div className="admin-shell">
+      {mobileMenuOpen && (
+        <div className="admin-mobile-backdrop" onClick={() => setMobileMenuOpen(false)}></div>
+      )}
+
       {/* SIDEBAR */}
-      <aside className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
+      <aside className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileMenuOpen ? 'mobile-open' : ''}`}>
         <div className="sidebar-header">
           <div className="sb-brand">
             <span className="sb-icon">🎪</span>
             {!sidebarCollapsed && <span className="sb-name">EventHub</span>}
+            <button
+              type="button"
+              className="sb-mobile-close"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="Close menu"
+            >
+              ✕
+            </button>
           </div>
           <div className="sb-user">
             <div className="sb-avatar">{user?.name?.charAt(0)?.toUpperCase() || 'A'}</div>
@@ -62,6 +75,7 @@ export const AdminLayout = () => {
             <NavLink
               key={item.path}
               to={item.path}
+              onClick={() => setMobileMenuOpen(false)}
               className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
             >
               <span className="material-icons">{item.icon}</span>
@@ -95,8 +109,19 @@ export const AdminLayout = () => {
       {/* MAIN CONTENT AREA */}
       <div className="admin-main">
         <header className="admin-header">
-          <button className="collapse-btn" onClick={() => setSidebarCollapsed(!sidebarCollapsed)}>
+          <button
+            className="collapse-btn desktop-collapse-btn"
+            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+            aria-label="Toggle sidebar"
+          >
             <span className="material-icons">{sidebarCollapsed ? 'menu' : 'menu_open'}</span>
+          </button>
+          <button
+            className="collapse-btn mobile-menu-btn"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label="Open admin menu"
+          >
+            <span className="material-icons">menu</span>
           </button>
           <div className="header-search">
             <span className="material-icons">search</span>

@@ -67,8 +67,8 @@ export const AdminQueries = () => {
   };
 
   return (
-    <div className="page-enter">
-      <div className="page-top" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+    <div className="page-enter admin-queries-root">
+      <div className="page-top" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h1 style={{ margin: 0, fontSize: '1.8rem', fontWeight: 800 }}>Customer Inquiries &amp; Messages</h1>
           <p className="text-muted" style={{ margin: '4px 0 0 0' }}>

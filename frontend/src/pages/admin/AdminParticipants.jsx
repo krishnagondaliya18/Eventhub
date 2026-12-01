@@ -18,7 +18,7 @@ export const AdminParticipants = () => {
   }, []);
 
   return (
-    <div className="page-enter">
+    <div className="page-enter admin-participants-root">
       <div className="page-top">
         <h1>Participants</h1>
         <p className="text-muted">All event registrations and attendee passes</p>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import './Navbar.css';
@@ -7,9 +7,20 @@ export const Navbar = () => {
   const { user, isLoggedIn, isAdmin, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = useRef(null);
 
   const closeMenu = () => setMenuOpen(false);
   const toggleMenu = () => setMenuOpen(!menuOpen);
+
+  useEffect(() => {
+    const handleOutsideClick = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
 
   return (
     <nav className="navbar">
@@ -47,6 +58,8 @@ export const Navbar = () => {
                 <div className="mobile-menu-divider"></div>
                 <Link to="/bookings" onClick={closeMenu}>🎟️ My Bookings</Link>
                 <Link to="/profile" onClick={closeMenu}>👤 My Profile</Link>
+                <Link to="/feedback" onClick={closeMenu}>⭐ Feedback</Link>
+                <Link to="/queries" onClick={closeMenu}>❓ Queries</Link>
                 <button
                   className="mobile-logout-btn"
                   onClick={() => {
@@ -75,7 +88,7 @@ export const Navbar = () => {
 
         <div className="nav-actions">
           {isLoggedIn ? (
-            <div className={`user-dropdown ${dropdownOpen ? 'open' : ''}`}>
+            <div ref={dropdownRef} className={`user-dropdown ${dropdownOpen ? 'open' : ''}`}>
               <div className="user-info" onClick={() => setDropdownOpen(!dropdownOpen)}>
                 <div className="user-avatar">{user?.name?.charAt(0)?.toUpperCase() || 'U'}</div>
                 <span className="user-name">{user?.name}</span>

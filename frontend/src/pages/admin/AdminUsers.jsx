@@ -109,7 +109,7 @@ export const AdminUsers = () => {
   };
 
   return (
-    <div className="page-enter">
+    <div className="page-enter admin-users-root">
       <div className="page-top">
         <div>
           <h1>Users &amp; Organizers</h1>
