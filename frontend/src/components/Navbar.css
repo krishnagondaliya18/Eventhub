@@ -219,13 +219,29 @@
   }
 }
 
-@media (max-width: 520px) {
-  .nav-signup-btn {
-    display: none;
+@media (max-width: 560px) {
+  .navbar .nav-container {
+    padding: 0 12px;
+    gap: 8px;
   }
-  .nav-login-btn {
+  .navbar .nav-brand {
+    font-size: 18px;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .navbar .brand-icon {
+    font-size: 20px;
+  }
+  .navbar .nav-signup-btn {
+    display: none !important;
+  }
+  .navbar .nav-login-btn {
     padding: 6px 12px;
     font-size: 13px;
+  }
+  .navbar .nav-actions {
+    gap: 8px;
+    flex-shrink: 0;
   }
 }
 

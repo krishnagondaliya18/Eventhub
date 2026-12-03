@@ -101,9 +101,10 @@
 
 .events-page-root .events-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
 }
+.events-page-root .events-main { min-width: 0; }
 .events-page-root .event-card {
   background: var(--surface);
   border-radius: 12px;
@@ -111,6 +112,7 @@
   box-shadow: var(--shadow);
   transition: transform 0.2s, box-shadow 0.2s;
   display: block;
+  min-width: 0;
 }
 .events-page-root .event-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
 .events-page-root .event-img-wrap { position: relative; height: 180px; overflow: hidden; }
@@ -153,9 +155,13 @@
   font-size: 12px;
   color: var(--text-muted);
   margin-bottom: 4px;
-  white-space: nowrap;
+  min-width: 0;
+}
+.events-page-root .event-meta-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .events-page-root .event-meta .material-icons { font-size: 14px; color: var(--primary); flex-shrink: 0; }
 .events-page-root .event-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
@@ -183,8 +189,8 @@
 }
 
 @media (max-width: 1024px) {
-  .events-page-root .events-body { grid-template-columns: 220px 1fr; gap: 20px; }
-  .events-page-root .events-grid { grid-template-columns: repeat(2, 1fr); gap: 18px; }
+  .events-page-root .events-body { grid-template-columns: 220px minmax(0, 1fr); gap: 20px; }
+  .events-page-root .events-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 }
 
 @media (max-width: 768px) {
@@ -232,6 +238,7 @@
 
   .events-page-root .mobile-search-box {
     flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
     background: #f8fafc;
@@ -244,9 +251,12 @@
     font-size: 18px;
     color: #64748b;
     margin-right: 6px;
+    flex-shrink: 0;
   }
   .events-page-root .mobile-search-box input {
     flex: 1;
+    min-width: 0;
+    width: 100%;
     border: none;
     background: transparent;
     font-size: 14px;

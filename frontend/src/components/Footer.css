@@ -16,7 +16,7 @@
 .footer-container {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 48px 24px 24px;
+  padding: 48px 24px 80px;
 }
 
 .footer-grid {
@@ -141,6 +141,9 @@
 }
 
 @media (max-width: 768px) {
+  .footer-container {
+    padding: 36px 16px 86px;
+  }
   .footer-grid {
     grid-template-columns: 1fr;
     gap: 28px;

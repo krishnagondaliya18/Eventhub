@@ -320,15 +320,17 @@ export const Events = () => {
                         </p>
                         <div className="event-meta">
                           <span className="material-icons">schedule</span>
-                          {new Date(event.date).toLocaleDateString('en-US', {
-                            month: 'short',
-                            day: 'numeric',
-                            year: 'numeric'
-                          })}
+                          <span className="event-meta-text">
+                            {new Date(event.date).toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric'
+                            })}
+                          </span>
                         </div>
                         <div className="event-meta">
                           <span className="material-icons">location_on</span>
-                          {event.location}
+                          <span className="event-meta-text">{event.location}</span>
                         </div>
                         <div className="event-footer">
                           <span className="event-tickets">
