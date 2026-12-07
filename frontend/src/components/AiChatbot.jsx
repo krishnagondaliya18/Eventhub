@@ -586,7 +586,7 @@ export const AiChatbot = () => {
                   type="text"
                   value={inputMessage}
                   onChange={(e) => setInputMessage(e.target.value)}
-                  placeholder={isListening ? 'Listening...' : 'Chat normally or ask about events, bookings...'}
+                  placeholder={isListening ? 'Listening...' : 'Ask Chat with eventhub AI, bookings...'}
                   className="ai-input-field"
                   autoComplete="off"
                   disabled={isLoading}
