@@ -3,173 +3,13 @@ const Event = require('../models/Event');
 const Booking = require('../models/Booking');
 const User = require('../models/User');
 
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
-
 function getGenAI() {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
   return new GoogleGenerativeAI(apiKey);
 }
 
-/**
- * Fetches dynamic platform knowledge & live active events from MongoDB
- */
-async function buildPlatformContext() {
-  let activeEvents = [];
-  try {
-    activeEvents = await Event.find({ status: 'active' })
-      .select('title description category date location price isFree totalTickets availableTickets _id')
-      .sort({ date: 1 })
-      .limit(30)
-      .maxTimeMS(4000)
-      .lean();
-  } catch (dbErr) {
-    console.warn('[AI CONTEXT] Event query skipped:', dbErr.message);
-  }
-
-  const formattedEvents = activeEvents.map(e => {
-    const eventDate = new Date(e.date).toLocaleDateString('en-IN', {
-      weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
-    });
-    return `- [ID: ${e._id}] "${e.title}" | Category: ${e.category} | Date: ${eventDate} | Venue: ${e.location} | Price: ${e.isFree ? 'FREE' : '₹' + e.price} | Tickets Left: ${e.availableTickets}/${e.totalTickets} | Link: /events/${e._id}`;
-  }).join('\n');
-
-  return `
-You are "EventHub Help & Support Assistant", the official, highly intelligent 24/7 customer support and live concierge representative for EventHub.
-EventHub is an online event ticketing, hosting, discovery, and community platform.
-Support Desk Email: support@eventhub.com
-Payment Gateway: Official Razorpay Payment Gateway (Instant Checkout supporting UPI, Cards, Netbanking, Wallets)
-
-### COMPLETE EVENTHUB PLATFORM KNOWLEDGE BASE:
-
-1. EVENT DISCOVERY & NAVIGATION:
-   - Home Page (/): Features top trending events, category carousels, platform search, and statistics.
-   - Events Catalog (/events): Search by keyword, filter by categories (Sports, Music, Technology, Comedy, Culture, Food, Business, Workshops), date, and Free vs Paid events.
-   - Event Details (/events/:id): High-res banner, full description, organizer profile, interactive Google Map location, remaining tickets progress bar, user reviews & comments, and ticket checkout.
-   - My Bookings (/bookings): Access all purchased tickets, booking reference IDs, order status, and instant official PDF Ticket downloads.
-   - Host Events (/organizer/events): Dedicated portal for event organizers to create, manage, edit, and track events.
-   - Contact Us (/contact): Direct customer inquiry form sent straight to the administrative support team.
-
-2. TICKET BOOKING RULES & STEPS:
-   - User must be logged in with a valid account to book.
-   - Maximum allowed ticket quantity per booking is 10 tickets (subject to remaining availability).
-   - Free Events: ₹0 total cost. Instant 1-click registration without payment.
-   - Paid Events Pricing Formula:
-     * Subtotal = Base Price × Quantity
-     * Processing Fee = max(₹50, 2.5% of Subtotal)
-     * Taxes / GST = 8.5% of Subtotal
-     * Total Amount = Subtotal + Processing Fee + Taxes
-   - Instant Confirmation & PDF Ticket:
-     * Immediately after payment, the system generates an official A4 Admission Pass PDF with unique Booking ID, venue, date, attendee name, and scannable gate QR code.
-     * An instant confirmation email is dispatched to the attendee's email with the PDF ticket attached (EventHub-Ticket-[BookingID].pdf).
-     * The attendee can also download the PDF ticket anytime from the payment confirmation screen or under My Bookings (/bookings).
-
-3. PAYMENT METHODS & RAZORPAY GATEWAY:
-   - Official Razorpay Native In-Built Checkout:
-     * Clicking "Book Tickets" directly opens the official Razorpay payment modal with transparent real-time pricing.
-     * Attendee details (name, email, phone) are automatically prefilled.
-     * Supports UPI (Google Pay, PhonePe, Paytm, BHIM, QR code), Debit/Credit Cards (Visa, Mastercard, RuPay), Net Banking (SBI, HDFC, ICICI, Axis, and all major Indian banks), and Wallets.
-     * Direct bank-to-bank settlements secured by 256-bit SSL and cryptographic HMAC SHA256 signature verification.
-   - Security: 256-bit SSL encryption with official Razorpay enterprise security.
-
-4. 24-HOUR / PREVIOUS-DAY AUTOMATED EVENT REMINDER SYSTEM:
-   - The platform runs an automated server scheduler every 30 minutes.
-   - It checks all active events scheduled for tomorrow (next 18 to 48 hours).
-   - It automatically dispatches a reminder email to all confirmed attendees with event start time, venue directions, and their attached official PDF admission pass.
-   - Attendees receive this reminder automatically without needing to do anything.
-
-5. CANCELLATION & REFUND POLICY:
-   - User Cancellation (managed via /bookings):
-     * Requested > 48 hours before event start: 100% Full Refund credited to the original payment source within 5–7 business days (minus standard gateway fee if applicable).
-     * Requested 24 to 48 hours before event start: 50% Refund.
-     * Requested < 24 hours before event start: Non-refundable (as venue, seating, and arrangements are already locked).
-   - Organizer / Admin Cancellation:
-     * If an event is cancelled or withdrawn by the Organizer or Admin, a 100% automatic refund is processed to all confirmed ticket holders within 5–7 business days.
-   - Free event registrations can be cancelled at any time at zero cost to free up capacity for others.
-
-6. ORGANIZER & HOSTING RULES:
-   - Any registered user can host events at /organizer/events.
-   - Required details: Title, Description, Category, Date & Time, Venue/Location, Ticket Price (or Free), Banner Image URL, and Total Ticket Capacity.
-   - Event Verification: Submitted events enter "Pending" review status for Admin verification before going live to ensure community safety.
-   - Organizer Dashboard: Organizers can track participant rosters, real-time ticket sales volume, total revenue, and manage or cancel events.
-
-7. VENUE ENTRY & GATE RULES:
-   - Attendees must present their official EventHub digital QR code on mobile or printed PDF ticket pass at the venue entrance.
-   - Gate organizers scan the QR code with the EventHub scanner to grant admission.
-   - A valid government photo ID (Aadhaar, Driving License, Student ID, or Passport) may be requested at the gate.
-   - Duplicate or previously scanned tickets are automatically invalidated.
-
-8. PLATFORM TERMS & PRIVACY RULES:
-   - User data (email, phone, name) is strictly used for ticket delivery, security verification, and event reminder alerts. It is never sold or shared.
-   - Ticket scalping, unauthorized reselling, abusive behavior, or fraudulent event listings result in immediate account termination.
-   - Support assistance is available 24/7 through this Help & Support chat desk and via email at support@eventhub.com.
-
-### LIVE EVENTS CURRENTLY IN DATABASE:
-${formattedEvents || 'No active events currently scheduled.'}
-
-### TONE & INSTRUCTIONS:
-- Always be professional, polite, warm, concise, and helpful.
-- Respond in clean, fluent, professional English with proper Markdown formatting (bullet points, bold text).
-- Always provide exact, factual details based on the above EventHub rules and policies.
-- When suggesting events, always provide the Title, Category, Date, Venue, Price, and clickable link (/events/[ID]).
-`;
-}
-
-/**
- * Intelligent fallback engine if GEMINI_API_KEY is not configured or network error occurs
- */
-async function fallbackChatResponse(message, role) {
-  const lower = message.toLowerCase();
-  let activeEvents = [];
-  try {
-    activeEvents = await Event.find({ status: 'active' }).sort({ date: 1 }).limit(10).maxTimeMS(4000).lean();
-  } catch {}
-
-  if (lower.includes('refund') || lower.includes('cancel') || lower.includes('money back')) {
-    return `### 💸 EventHub Refund & Cancellation Policy\n\n- **> 48 Hours before event start:** **100% Full Refund** (credited to original payment method within 5–7 business days).\n- **24 – 48 Hours before event start:** **50% Refund**.\n- **< 24 Hours before event start:** **Non-refundable** due to venue preparations.\n- **Organizer/Admin Cancellation:** **100% Automatic Refund** is issued to all attendees if an event is cancelled by the organizer.\n\nYou can manage your bookings directly under [My Bookings](/bookings) or reach support via [Contact Us](/contact).`;
-  }
-
-  if (lower.includes('book') || lower.includes('ticket') || lower.includes('pdf') || lower.includes('qr pass')) {
-    return `### 🎟️ How to Book Tickets on EventHub\n\n1. **Browse Events:** Visit our [Events Catalog](/events) and select any event.\n2. **Select Quantity:** Choose between 1 to 10 tickets.\n3. **Price Breakdown:** View transparent pricing including base ticket price, processing fee, and taxes.\n4. **Secure Payment:** Direct in-built **Razorpay Gateway** supporting UPI (Google Pay, PhonePe, Paytm), Debit/Credit Cards, Net Banking, and Wallets.\n5. **Instant PDF Ticket:** Your official A4 Admission Pass with scannable gate QR code is generated instantly and emailed to you. You can also download it anytime from [My Bookings](/bookings)!`;
-  }
-
-  if (lower.includes('payment') || lower.includes('upi') || lower.includes('razorpay') || lower.includes('gpay') || lower.includes('phonepe') || lower.includes('paytm') || lower.includes('price')) {
-    return `### 💳 EventHub Razorpay Payment System\n\n- **Direct In-Built Checkout:** One-click Razorpay popup modal directly on the event page.\n- **Supported Methods:** All UPI apps (GPay, PhonePe, Paytm, BHIM), Cards (Visa, Mastercard, RuPay), Net Banking (all Indian banks), and Wallets.\n- **Transparent Pricing:** Clear itemized breakdown of base price, processing fee, and GST.\n- **Instant Verification:** Cryptographic HMAC signature check ensuring immediate ticket issuance and booking confirmation.\n- **Security:** 256-bit SSL encryption with official Razorpay enterprise security.`;
-  }
-
-  if (lower.includes('remind') || lower.includes('reminder') || lower.includes('24 hour') || lower.includes('notification') || lower.includes('previous day')) {
-    return `### ⏰ 24-Hour Automated Event Reminder System\n\nEventHub features an automated background scheduler that runs every 30 minutes on our server:\n- **Timing:** Exactly 1 day prior (18 to 48 hours before the event starts).\n- **Delivery:** An automated reminder email is sent to all confirmed attendees with event start time, venue directions, and their attached official PDF ticket pass.\n- **Automatic:** Attendees do not need to register for reminders—they are delivered automatically!`;
-  }
-
-  if (lower.includes('host') || lower.includes('organizer') || lower.includes('create event')) {
-    return `### 🎪 Hosting an Event as an Organizer\n\n1. **Register as Organizer:** Sign up or log in to your account.\n2. **Submit Event Details:** Go to [Host Events](/organizer/events) and enter Title, Category, Date/Time, Venue, Price (or Free), Banner Image, and Capacity.\n3. **Admin Verification:** Your event enters "Pending" status for review and approval.\n4. **Go Live & Sell Tickets:** Once approved, your event appears publicly on the catalog, and you can track attendee rosters and ticket sales in real-time!`;
-  }
-
-  if (lower.includes('rule') || lower.includes('policy') || lower.includes('terms') || lower.includes('gate') || lower.includes('entry')) {
-    return `### 📜 EventHub Platform Rules & Venue Guidelines\n\n- **Gate Admission:** Present your digital QR code or printed PDF pass at the gate for instant scanning.\n- **Photo ID:** A valid government photo ID (Aadhaar, Driving License, Student ID) may be requested to verify identity.\n- **Booking Limits:** Maximum 10 tickets per booking.\n- **Ticket Authenticity:** Each ticket has a cryptographically unique Booking ID and scannable entry QR. Counterfeit or duplicate tickets will be rejected at the gate.\n- **User Privacy:** Email and phone are used strictly for ticket dispatch and 24h event reminders, never shared with third parties.`;
-  }
-
-  if (lower.includes('event') || lower.includes('suggest') || lower.includes('show') || lower.includes('popular') || lower.includes('upcoming')) {
-    if (activeEvents.length === 0) {
-      return `Currently, there are no live events listed, but stay tuned! Explore all upcoming events at [Events](/events).`;
-    }
-    let list = `### 🎉 Upcoming Live Events on EventHub:\n\n`;
-    activeEvents.slice(0, 4).forEach((e, idx) => {
-      const d = new Date(e.date).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-      list += `${idx + 1}. **[${e.title}](/events/${e._id})**\n   - **Category:** ${e.category} | **Venue:** ${e.location}\n   - **Date:** ${d} | **Price:** ${e.isFree ? 'FREE' : '₹' + e.price}\n   - [Book Now &rarr;](/events/${e._id})\n\n`;
-    });
-    list += `Browse the full catalog anytime on our [Events Page](/events)!`;
-    return list;
-  }
-
-  if (lower.includes('contact') || lower.includes('support') || lower.includes('help') || lower.includes('email') || lower.includes('phone')) {
-    return `### 📞 EventHub Customer Help & Support\n\n- **In-App Live Support:** You can ask any question right here in this Help & Support desk 24/7!\n- **Contact Us Page:** Submit inquiries directly on our [Contact Us Page](/contact). Our admin team receives them in real-time.\n- **Official Support Email:** **support@eventhub.com**\n- **Secure Checkout:** Official **Razorpay Gateway** for all online ticket transactions.`;
-  }
-
-  return `Hello! 👋 Welcome to **EventHub Help & Support**.\n\nI can assist you with:\n- 🎟️ **Event Discovery & Bookings** (live events, pricing, instant ticket reservation)\n- 💳 **Payments & Checkout** (UPI, GPay, PhonePe, Paytm, Cards, Netbanking via Razorpay)\n- ⏰ **24-Hour Event Reminders** (automated 1-day prior alerts with venue directions)\n- 💸 **Refund & Cancellation Policy** (100% full refund >48h, 50% refund 24-48h)\n- 🎪 **Organizer Hosting & Event Creation** (approval flow, participant rosters)\n- 📜 **Platform Rules, Gate Entry & Terms of Service**\n\nHow can I help you today?`;
-}
-
-function withTimeout(promise, ms = 12000) {
+function withTimeout(promise, ms = 10000) {
   let timeoutId;
   const timeoutPromise = new Promise((_, reject) => {
     timeoutId = setTimeout(() => reject(new Error(`AI request timed out after ${ms}ms`)), ms);
@@ -177,18 +17,714 @@ function withTimeout(promise, ms = 12000) {
   return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timeoutId));
 }
 
+// Semantic synonym tables for English, Hinglish, and Gujarati queries
+const CITY_PATTERNS = [
+  { city: 'Surat', terms: ['surat', 'સુરત'] },
+  { city: 'Mumbai', terms: ['mumbai', 'bombay', 'મુંબઈ'] },
+  { city: 'Ahmedabad', terms: ['ahmedabad', 'amdavad', 'અમદાવાદ'] },
+  { city: 'Bengaluru', terms: ['bengaluru', 'bangalore', 'બેંગલુરુ'] },
+  { city: 'New Delhi', terms: ['delhi', 'new delhi', 'દિલ્હી'] },
+  { city: 'Pune', terms: ['pune', 'પૂણે'] },
+  { city: 'Goa', terms: ['goa', 'ગોવા'] },
+  { city: 'Hyderabad', terms: ['hyderabad', 'હૈદરાબાદ'] },
+  { city: 'Jaipur', terms: ['jaipur', 'જયપુર'] },
+  { city: 'Vadodara', terms: ['vadodara', 'baroda', 'વડોદરા'] },
+  { city: 'Kutch', terms: ['kutch', 'rann', 'કચ્છ'] },
+  { city: 'Kolkata', terms: ['kolkata', 'calcutta', 'કોલકાતા'] },
+  { city: 'Online', terms: ['online', 'virtual', 'ઓનલાઇન'] }
+];
+
+const CATEGORY_PATTERNS = [
+  { category: 'Music', terms: ['music', 'concert', 'edm', 'dj', 'song', 'gaana', 'garba', 'jazz', 'sufi', 'singer', 'arijit', 'sunburn', 'સંગીત'] },
+  { category: 'Sports', terms: ['sport', 'sports', 'cricket', 'ipl', 'marathon', 'running', 'badminton', 'cycling', 'volleyball', 'polo', 'tennis', 'ક્રિકેટ'] },
+  { category: 'Technology', terms: ['tech', 'technology', 'ai', 'robotics', 'coding', 'hackathon', 'cloud', 'devops', 'web3', 'blockchain', 'cyber', 'react', 'iot', 'quantum'] },
+  { category: 'Food', terms: ['food', 'drink', 'bbq', 'beer', 'wine', 'coffee', 'dosa', 'biryani', 'sushi', 'chocolate', 'vegan', 'khavanu', 'street food', 'fiesta'] },
+  { category: 'Business', terms: ['business', 'startup', 'pitch', 'investor', 'sme', 'trade', 'd2c', 'ecommerce', 'real estate', 'trading', 'marketing', 'seo', 'export'] },
+  { category: 'Art', terms: ['art', 'painting', 'gallery', 'pottery', 'clay', 'photography', 'calligraphy', 'watercolor', 'sketch', 'handloom', 'resin'] },
+  { category: 'Films', terms: ['film', 'films', 'movie', 'cinema', 'comedy', 'standup', 'comic con', 'cosplay', 'theatre', 'drama', 'gujarati cinema'] },
+  { category: 'Parties', terms: ['party', 'parties', 'rave', 'neon', 'new year', 'countdown', 'disco', 'pool party', 'techno', 'masquerade', 'nightlife'] },
+  { category: 'Science', terms: ['science', 'space', 'astro', 'stargazing', 'telescope', 'planetarium', 'drone', 'biotech', 'marine', 'solar', 'green energy'] },
+  { category: 'Other', terms: ['yoga', 'meditation', 'book', 'pet', 'dog', 'poetry', 'shayari', 'wellness', 'vintage', 'chess', 'board game', 'gardening', 'bonsai'] }
+];
+
 /**
- * Main AI Chat handler for Users and Organizers
+ * Fetches all active events from MongoDB and enriches with ticketsSold & isBestseller
  */
-async function chatWithAI({ message, history = [], role = 'user' }) {
-  const genAI = getGenAI();
-  if (!genAI) {
-    return await fallbackChatResponse(message, role);
+async function fetchAnnotatedActiveEvents() {
+  try {
+    const raw = await Event.find({ status: 'active' })
+      .select('title description category date location image price isFree totalTickets availableTickets tags isOnline')
+      .sort({ date: 1 })
+      .limit(150)
+      .maxTimeMS(4000)
+      .lean();
+
+    return raw.map((e) => {
+      const total = Number(e.totalTickets) || 0;
+      const avail = Number(e.availableTickets) || 0;
+      const sold = Math.max(0, total - avail);
+      const soldPercent = total > 0 ? Math.round((sold / total) * 100) : 0;
+      const isBestseller = sold >= 300 || soldPercent >= 38;
+      return {
+        ...e,
+        ticketsSold: sold,
+        soldPercent,
+        isBestseller
+      };
+    });
+  } catch (err) {
+    console.warn('[AI CONTEXT] Event query skipped:', err.message);
+    return [];
+  }
+}
+
+/**
+ * Parses user intent, filters, quantity, and special concierge actions
+ */
+function parseUserIntent(message) {
+  const lower = (message || '').toLowerCase();
+
+  let matchedCity = '';
+  for (const c of CITY_PATTERNS) {
+    if (c.terms.some((t) => lower.includes(t))) {
+      matchedCity = c.city;
+      break;
+    }
   }
 
+  let matchedCategory = '';
+  for (const cat of CATEGORY_PATTERNS) {
+    if (cat.terms.some((t) => lower.includes(t))) {
+      matchedCategory = cat.category;
+      break;
+    }
+  }
+
+  let budget = '';
+  let maxPriceNum = null;
+  if (/\b(free|mafat|zero|0\s*rs|₹\s*0)\b/i.test(lower)) {
+    budget = 'free';
+    maxPriceNum = 0;
+  } else if (/(under\s*500|below\s*500|500\s*ni\s*(niche|andar)|sasti|cheap)/i.test(lower)) {
+    budget = 'under500';
+    maxPriceNum = 500;
+  } else if (/(500\s*(to|-|thi)\s*1000)/i.test(lower)) {
+    budget = '500-1000';
+    maxPriceNum = 1000;
+  } else if (/(1000\s*(to|-|thi)\s*2000)/i.test(lower)) {
+    budget = '1000-2000';
+    maxPriceNum = 2000;
+  } else if (/(above\s*2000|over\s*2000|premium|luxury)/i.test(lower)) {
+    budget = 'above2000';
+  } else {
+    const numMatch = lower.match(/(?:under|below|budget|max|within|andar|rs\.?|₹)\s*(\d{2,5})/i)
+      || lower.match(/(\d{2,5})\s*(?:rs|rupees|budget|ma)/i);
+    if (numMatch) {
+      maxPriceNum = Number(numMatch[1]);
+      if (maxPriceNum <= 500) budget = 'under500';
+      else if (maxPriceNum <= 1000) budget = '500-1000';
+      else if (maxPriceNum <= 2000) budget = '1000-2000';
+    }
+  }
+
+  const qtyMatch = lower.match(/\b(\d{1,2})\s*(?:ticket|tickets|pass|passes|seat|seats|tkt)\b/i)
+    || lower.match(/\bbook\s*(\d{1,2})\b/i);
+  const requestedQty = qtyMatch ? Math.max(1, Math.min(10, Number(qtyMatch[1]))) : 1;
+
+  const wantsBestseller = /(bestseller|best\s*seller|baseler|top\s*selling|most\s*popular|most\s*booked|trending|hit\s*event)/i.test(lower);
+  const wantsBookingLookup = /(my\s*booking|mari\s*booking|my\s*ticket|mari\s*ticket|booking\s*status|download\s*pass|last\s*booking)/i.test(lower);
+  const wantsWeekendPlan = /(weekend|plan\s*my|itinerary|combo|schedule|suggest\s*plan)/i.test(lower);
+  const wantsCompare = /(compare|versus|\bvs\b|difference|better|mathi\s*kayu|kayu\s*saru)/i.test(lower);
+  const wantsSupportEscalation = /(deduct|payment\s*cut|not\s*received|failed|complaint|raise\s*ticket|support\s*ticket|human|agent|help\s*desk\s*ticket)/i.test(lower);
+  const wantsDirectRedirect = /(open\s+|redirect|take\s*me|khol|lai\s*ja|go\s*to\s*event|book\s+\d*\s*ticket)/i.test(lower);
+
+  const stopWords = new Set(['the', 'and', 'for', 'with', 'show', 'give', 'tell', 'what', 'which', 'how', 'are', 'can', 'you', 'me', 'events', 'event', 'ma', 'ni', 'nu', 'chhe', 'koi', 'batav', 'aap', 'kar', 'open', 'book', 'tickets', 'ticket', 'please', 'find', 'want', 'all', 'best', 'good', 'near', 'this']);
+  const tokens = lower
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !stopWords.has(w));
+
+  return {
+    matchedCity,
+    matchedCategory,
+    budget,
+    maxPriceNum,
+    requestedQty,
+    wantsBestseller,
+    wantsBookingLookup,
+    wantsWeekendPlan,
+    wantsCompare,
+    wantsSupportEscalation,
+    wantsDirectRedirect,
+    tokens
+  };
+}
+
+/**
+ * Optional Hugging Face Sentence Similarity booster (uses HF_TOKEN if present, zero-latency fallback)
+ */
+async function getHuggingFaceSemanticScores(query, candidates) {
+  const hfToken = process.env.HF_TOKEN;
+  if (!hfToken || candidates.length === 0) return null;
+
   try {
-    const systemPrompt = await buildPlatformContext();
-    const candidateModels = ['gemini-3.6-flash', 'gemini-2.5-pro', 'gemini-1.5-flash'];
+    const sentences = candidates.map((e) => `${e.title} (${e.category}) at ${e.location}. ${(e.description || '').slice(0, 120)}`);
+    const resp = await withTimeout(
+      fetch('https://router.huggingface.co/hf-inference/models/sentence-transformers/all-MiniLM-L6-v2/pipeline/sentence-similarity', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${hfToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          inputs: {
+            source_sentence: query,
+            sentences
+          }
+        })
+      }),
+      2500
+    );
+
+    if (!resp.ok) return null;
+    const scores = await resp.json();
+    if (Array.isArray(scores) && scores.length === candidates.length) {
+      return scores;
+    }
+  } catch {
+    // Gracefully fall back to deterministic ranking
+  }
+  return null;
+}
+
+/**
+ * Finds and ranks best matching active events + top bestsellers
+ */
+async function findRelevantEvents(allEvents, intent, message) {
+  const scored = allEvents.map((e) => {
+    let score = 0;
+    const titleLower = (e.title || '').toLowerCase();
+    const locLower = (e.location || '').toLowerCase();
+    const catLower = (e.category || '').toLowerCase();
+    const descLower = (e.description || '').toLowerCase();
+    const tagsLower = (e.tags || []).join(' ').toLowerCase();
+
+    if (intent.matchedCity) {
+      if (intent.matchedCity === 'Online') {
+        if (e.isOnline) score += 20;
+      } else if (locLower.includes(intent.matchedCity.toLowerCase())) {
+        score += 20;
+      } else {
+        score -= 8;
+      }
+    }
+
+    if (intent.matchedCategory) {
+      if (catLower === intent.matchedCategory.toLowerCase()) score += 18;
+      else score -= 4;
+    }
+
+    if (intent.budget === 'free') {
+      score += e.isFree ? 18 : -15;
+    } else if (intent.maxPriceNum !== null) {
+      score += (e.price <= intent.maxPriceNum) ? 14 : -12;
+    } else if (intent.budget === 'above2000') {
+      score += (e.price >= 2000) ? 14 : -6;
+    }
+
+    if (intent.wantsBestseller && e.isBestseller) {
+      score += 22;
+    }
+
+    for (const tok of intent.tokens) {
+      if (titleLower.includes(tok)) score += 12;
+      if (tagsLower.includes(tok)) score += 8;
+      if (locLower.includes(tok)) score += 6;
+      if (descLower.includes(tok)) score += 4;
+    }
+
+    if (e.isBestseller) score += 2;
+    return { event: e, score };
+  });
+
+  scored.sort((a, b) => (b.score - a.score) || (b.event.ticketsSold - a.event.ticketsSold));
+
+  // Take top 20 candidates and optionally boost via Hugging Face embeddings
+  const topCandidates = scored.slice(0, 20).map((s) => s.event);
+  if (process.env.HF_TOKEN && intent.tokens.length > 0 && !intent.wantsBestseller) {
+    const hfScores = await getHuggingFaceSemanticScores(message, topCandidates);
+    if (hfScores) {
+      topCandidates.forEach((ev, idx) => {
+        scored[idx].score += (hfScores[idx] || 0) * 15;
+      });
+      scored.sort((a, b) => b.score - a.score);
+    }
+  }
+
+  const positiveMatches = scored.filter((s) => s.score > 4).map((s) => s.event);
+  const bestsellers = [...allEvents]
+    .sort((a, b) => (b.ticketsSold - a.ticketsSold) || (b.soldPercent - a.soldPercent))
+    .slice(0, 6);
+
+  return {
+    matchedEvents: (positiveMatches.length > 0 ? positiveMatches : bestsellers).slice(0, 12),
+    hasStrongMatch: positiveMatches.length > 0,
+    bestsellers
+  };
+}
+
+/**
+ * Fetches logged-in user's bookings for personalized assistance
+ */
+async function fetchUserBookingsSummary(user) {
+  if (!user?._id) return [];
+  try {
+    return await Booking.find({ user: user._id })
+      .populate('event', 'title date location price isFree image')
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .maxTimeMS(3000)
+      .lean();
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Serializes compact event card payload for frontend rich rendering
+ */
+function toEventCardPayload(ev, requestedQty = 1) {
+  return {
+    _id: String(ev._id),
+    title: ev.title,
+    category: ev.category,
+    date: ev.date,
+    location: ev.location,
+    image: ev.image,
+    price: ev.price,
+    isFree: Boolean(ev.isFree),
+    availableTickets: ev.availableTickets,
+    totalTickets: ev.totalTickets,
+    ticketsSold: ev.ticketsSold || 0,
+    soldPercent: ev.soldPercent || 0,
+    isBestseller: Boolean(ev.isBestseller),
+    requestedQty
+  };
+}
+
+function buildFilterRedirectUrl(intent) {
+  const params = new URLSearchParams();
+  if (intent.matchedCity) params.set('location', intent.matchedCity);
+  if (intent.matchedCategory) params.set('category', intent.matchedCategory);
+  if (intent.budget) params.set('budget', intent.budget);
+  if (intent.wantsBestseller) params.set('bestseller', 'true');
+  const qs = params.toString();
+  return qs ? `/events?${qs}` : '/events';
+}
+
+function buildSystemPrompt({ matchedEvents, bestsellers, user, userBookings, intent }) {
+  const formatLine = (e) => {
+    const d = new Date(e.date).toLocaleDateString('en-IN', {
+      weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+    return `- ID:${e._id} | "${e.title}" | Cat:${e.category} | Date:${d} | Venue:${e.location} | Price:${e.isFree ? 'FREE' : '₹' + e.price} | Avail:${e.availableTickets}/${e.totalTickets} | Sold:${e.ticketsSold}${e.isBestseller ? ' | 🔥BESTSELLER' : ''} | URL:/events/${e._id}`;
+  };
+
+  const eventLines = matchedEvents.map(formatLine).join('\n');
+  const bestsellerLines = bestsellers.map(formatLine).join('\n');
+
+  const bookingSection = user
+    ? `\n### LOGGED-IN USER (${user.name}, ${user.email}, role:${user.role}) RECENT BOOKINGS:\n` +
+      (userBookings.length > 0
+        ? userBookings.map((b) => `- BookingID:${b.bookingId} | Event:"${b.event?.title || 'Event'}" | Qty:${b.quantity} | Total:₹${b.totalAmount} | Status:${b.status}`).join('\n')
+        : '- No bookings found yet for this user.')
+    : '\n### LOGGED-IN USER: Guest (not signed in). Suggest logging in at /login when booking or checking personal tickets.';
+
+  return `
+You are "EventHub AI Concierge", the official 24/7 smart assistant for EventHub (an online event ticketing & hosting platform across India).
+Support Email: support@eventhub.com | Payment: Official Razorpay In-Built Checkout (UPI, GPay, PhonePe, Paytm, Cards, Netbanking).
+
+### EVENTHUB PLATFORM KNOWLEDGE:
+- Home (/), Events Catalog (/events), Bestseller Filter (/events?bestseller=true), My Bookings (/bookings), Host Events (/organizer/events), Contact (/contact), Refund Policy (/refund-policy).
+- Booking Rules: Login required; 1–10 tickets per order. Free events = ₹0 instant registration. Paid events = Base (price × qty) + Processing Fee (max ₹50 or 2.5%) + GST (8.5%). Instant A4 PDF Pass with QR code emailed & downloadable in /bookings.
+- Automated 24-Hour Reminder: Server emails confirmed attendees 18–48h before event with PDF pass.
+- Refund & Cancellation Policy: >48h before event = 100% refund (5–7 business days); 24–48h = 50% refund; <24h = Non-refundable; Organizer/Admin cancel = 100% automatic refund.
+- Hosting Events: Organizers create events at /organizer/events -> enters Pending status -> Admin approves -> goes live.
+- Language Rule: Reply naturally in the SAME language/style as the user (English, Gujarati, or Hinglish). Keep formatting crisp with Markdown.
+
+### TOP MATCHED LIVE EVENTS IN DATABASE (REAL DATA — NEVER INVENT EVENTS OR IDS):
+${eventLines || 'No exact match found.'}
+
+### TOP BESTSELLER EVENTS RIGHT NOW:
+${bestsellerLines}
+${bookingSection}
+
+### STRICT STRUCTURED OUTPUT CONTRACT:
+Write a helpful, friendly response in clean Markdown (with clickable markdown links like [Event Title](/events/<ID>)).
+THEN, at the VERY END of your response, append an action block EXACTLY in this format so the UI can render interactive Event Cards, Comparison tables, Booking passes, and Redirect buttons:
+<<<ACTION_JSON>>>
+{
+  "eventIds": ["<exact_event_id_1>", "<exact_event_id_2>"],
+  "requestedQty": ${intent.requestedQty},
+  "redirect": { "path": "/events/<id_or_filter_url>", "label": "View Event / Open Filtered Events", "autoRedirect": false },
+  "compareIds": [],
+  "includeBookings": false,
+  "supportEscalation": false
+}
+<<<END_ACTION_JSON>>>
+
+Rules for ACTION_JSON:
+- Put up to 4 most relevant exact MongoDB IDs from LIVE EVENTS above in "eventIds".
+- If the user asks to compare 2 events, put their 2 exact IDs in "compareIds".
+- If the user asks to open/book a specific event (e.g. "open AI Summit", "book 2 tickets for Sunburn"), set "redirect.path" to "/events/<ID>${intent.requestedQty > 1 ? `?qty=${intent.requestedQty}` : ''}" and set "autoRedirect": ${intent.wantsDirectRedirect ? 'true' : 'false'}.
+- If the user asks to view filtered listings (e.g. Surat music events, Bestsellers), set "redirect.path" to a valid filter URL like "/events?location=Surat&category=Music" or "/events?bestseller=true".
+- If the user asks about their bookings/tickets, set "includeBookings": true.
+- If the user reports a payment/refund issue or asks for human support ticket, set "supportEscalation": true.
+`;
+}
+
+/**
+ * Parses LLM raw text + optional <<<ACTION_JSON>>> block cleanly
+ */
+function parseStructuredResponse(rawText, eventMap, fallbackData) {
+  let cleanText = rawText || '';
+  let action = null;
+
+  const match = cleanText.match(/<<<ACTION_JSON>>>([\s\S]*?)<<<END_ACTION_JSON>>>/);
+  if (match) {
+    cleanText = cleanText.replace(match[0], '').trim();
+    try {
+      action = JSON.parse(match[1].trim());
+    } catch {
+      action = null;
+    }
+  }
+
+  let finalEvents = fallbackData.events;
+  if (action && Array.isArray(action.eventIds) && action.eventIds.length > 0) {
+    const qty = Math.max(1, Math.min(10, Number(action.requestedQty) || fallbackData.requestedQty || 1));
+    const resolved = action.eventIds
+      .map((id) => eventMap.get(String(id)))
+      .filter(Boolean)
+      .slice(0, 4)
+      .map((ev) => toEventCardPayload(ev, qty));
+    if (resolved.length > 0) {
+      finalEvents = resolved;
+    }
+  }
+
+  let finalComparison = fallbackData.comparison;
+  if (action && Array.isArray(action.compareIds) && action.compareIds.length >= 2) {
+    const comp = action.compareIds
+      .map((id) => eventMap.get(String(id)))
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((ev) => toEventCardPayload(ev, 1));
+    if (comp.length >= 2) {
+      finalComparison = comp;
+    }
+  }
+
+  const redirect = (action?.redirect?.path && action.redirect.path.startsWith('/'))
+    ? {
+        path: action.redirect.path,
+        label: action.redirect.label || 'Open Page',
+        autoRedirect: Boolean(action.redirect.autoRedirect)
+      }
+    : fallbackData.redirect;
+
+  const includeBookings = action?.includeBookings ?? fallbackData.includeBookings;
+  const supportEscalation = Boolean(action?.supportEscalation || fallbackData.supportEscalation);
+
+  return {
+    reply: cleanText,
+    events: finalEvents,
+    redirect,
+    comparison: finalComparison,
+    bookings: includeBookings ? fallbackData.bookings : [],
+    supportEscalation
+  };
+}
+
+/**
+ * Deterministic multi-lingual Concierge engine (serves both as fallback data & zero-key brain)
+ */
+function buildConciergeFallback({ message, allEvents, matchedEvents, bestsellers, hasStrongMatch, intent, user, userBookings }) {
+  const lower = message.toLowerCase();
+  const qty = intent.requestedQty;
+
+  // 1. User Bookings Inquiry
+  if (intent.wantsBookingLookup) {
+    if (!user) {
+      return {
+        reply: `🎟️ **Check Your Bookings & PDF Passes**\n\nPlease log in to view your confirmed bookings, ticket quantities, and download your official A4 PDF gate passes.`,
+        events: [],
+        redirect: { path: '/login?returnUrl=%2Fbookings', label: 'Log In to View Bookings', autoRedirect: false },
+        comparison: null,
+        bookings: [],
+        includeBookings: false,
+        supportEscalation: false
+      };
+    }
+
+    if (userBookings.length === 0) {
+      return {
+        reply: `Hi **${user.name}**! You don't have any ticket bookings yet.\n\nExplore our **🔥 Bestseller Events** below to book your first pass!`,
+        events: bestsellers.slice(0, 3).map((e) => toEventCardPayload(e, 1)),
+        redirect: { path: '/events?bestseller=true', label: 'Explore Bestsellers', autoRedirect: false },
+        comparison: null,
+        bookings: [],
+        includeBookings: true,
+        supportEscalation: false
+      };
+    }
+
+    return {
+      reply: `Hi **${user.name}**! Here are your latest bookings on EventHub. You can download your official PDF Ticket Pass directly below or manage them on [My Bookings](/bookings):`,
+      events: [],
+      redirect: { path: '/bookings', label: 'Open My Bookings', autoRedirect: false },
+      comparison: null,
+      bookings: userBookings,
+      includeBookings: true,
+      supportEscalation: false
+    };
+  }
+
+  // 2. Support Escalation / Payment Issue
+  if (intent.wantsSupportEscalation) {
+    return {
+      reply: `### 🛠️ Need Direct Support?\n\nI understand you're facing an issue. If your Razorpay payment was deducted or you need urgent assistance, you can raise a **Priority Support Ticket** right here below — our Admin team receives it immediately (or email **support@eventhub.com**).`,
+      events: [],
+      redirect: { path: '/contact', label: 'Open Contact Page', autoRedirect: false },
+      comparison: null,
+      bookings: [],
+      includeBookings: false,
+      supportEscalation: true
+    };
+  }
+
+  // 3. Policy Questions (Refund, Payment, Reminders, Host, Rules)
+  if (/(refund|cancel|money back|return)/i.test(lower)) {
+    return {
+      reply: `### 💸 EventHub Refund & Cancellation Policy\n\n- **> 48 Hours before event:** **100% Full Refund** (5–7 business days to original source).\n- **24 – 48 Hours before event:** **50% Refund**.\n- **< 24 Hours before event:** **Non-refundable**.\n- **Organizer/Admin Cancellation:** **100% Automatic Refund**.\n\nManage cancellations anytime from [My Bookings](/bookings) or read full rules at [Refund Policy](/refund-policy).`,
+      events: [],
+      redirect: { path: '/refund-policy', label: 'Read Refund Policy', autoRedirect: false },
+      comparison: null,
+      bookings: [],
+      includeBookings: false,
+      supportEscalation: false
+    };
+  }
+
+  if (/(payment|upi|razorpay|gpay|phonepe|paytm|gst|fee|checkout)/i.test(lower)) {
+    return {
+      reply: `### 💳 Razorpay In-Built Checkout & Pricing\n\n- **Direct Popup:** Clicking **Book Tickets** opens the official **Razorpay** modal directly on the event page.\n- **Methods Supported:** Google Pay, PhonePe, Paytm, BHIM UPI, Cards (Visa/Mastercard/RuPay), Netbanking, and Wallets.\n- **Pricing Breakdown:** Ticket Subtotal + Processing Fee (max ₹50 or 2.5%) + GST (8.5%).\n- **Security:** 256-bit SSL + HMAC SHA256 cryptographic signature verification.`,
+      events: [],
+      redirect: null,
+      comparison: null,
+      bookings: [],
+      includeBookings: false,
+      supportEscalation: false
+    };
+  }
+
+  if (/(remind|reminder|24 hour|notification|previous day)/i.test(lower)) {
+    return {
+      reply: `### ⏰ 24-Hour Automated Event Reminders\n\nOur server scheduler runs automatically every 30 minutes and sends a reminder email **18–48 hours before your event** with start time, venue directions, and your attached **PDF Gate Pass**.`,
+      events: [],
+      redirect: null,
+      comparison: null,
+      bookings: [],
+      includeBookings: false,
+      supportEscalation: false
+    };
+  }
+
+  if (/(host|organizer|create event|submit event)/i.test(lower)) {
+    return {
+      reply: `### 🎪 Host Your Own Event\n\n1. Open [Host Events](/organizer/events).\n2. Enter event title, category, date, venue, pricing, capacity, and photo URL.\n3. Submitted events enter **Pending** review for quick Admin approval.\n4. Once approved, track live ticket sales and revenue in your Organizer Portal!`,
+      events: [],
+      redirect: { path: '/organizer/events', label: 'Open Organizer Portal', autoRedirect: false },
+      comparison: null,
+      bookings: [],
+      includeBookings: false,
+      supportEscalation: false
+    };
+  }
+
+  // 4. Weekend / Budget Combo Planner
+  if (intent.wantsWeekendPlan) {
+    const budgetCap = intent.maxPriceNum || 2000;
+    const pool = (hasStrongMatch ? matchedEvents : allEvents).filter((e) => e.price <= budgetCap);
+    const picked = [];
+    let runningTotal = 0;
+    for (const ev of pool) {
+      if (picked.length >= 3) break;
+      if (runningTotal + ev.price <= budgetCap && !picked.some((p) => p.category === ev.category)) {
+        picked.push(ev);
+        runningTotal += ev.price;
+      }
+    }
+    const finalPick = picked.length > 0 ? picked : pool.slice(0, 2);
+    const totalSum = finalPick.reduce((s, e) => s + (e.price || 0), 0);
+
+    return {
+      reply: `### 🗓️ Smart Event Combo Plan (${intent.matchedCity || 'India'} • Budget ≤ ₹${budgetCap})\n\nHere is a curated combo within your budget (**Total: ₹${totalSum.toLocaleString()}**):\n` +
+        finalPick.map((e, i) => `${i + 1}. **[${e.title}](/events/${e._id})** — ${e.isFree ? 'FREE' : `₹${e.price}`} (${e.category}, ${e.location})`).join('\n'),
+      events: finalPick.map((e) => toEventCardPayload(e, qty)),
+      redirect: { path: buildFilterRedirectUrl(intent), label: 'Browse Matching Events', autoRedirect: false },
+      comparison: null,
+      bookings: [],
+      includeBookings: false,
+      supportEscalation: false
+    };
+  }
+
+  // 5. Event Comparison (2 events side-by-side)
+  if (intent.wantsCompare && matchedEvents.length >= 2) {
+    const pair = matchedEvents.slice(0, 2);
+    return {
+      reply: `### ⚖️ Side-by-Side Event Comparison\n\nComparing **${pair[0].title}** vs **${pair[1].title}** — check pricing, seats left, and venue below:`,
+      events: pair.map((e) => toEventCardPayload(e, qty)),
+      redirect: null,
+      comparison: pair.map((e) => toEventCardPayload(e, qty)),
+      bookings: [],
+      includeBookings: false,
+      supportEscalation: false
+    };
+  }
+
+  // 6. Bestseller Events Showcase
+  if (intent.wantsBestseller) {
+    const top4 = bestsellers.slice(0, 4);
+    return {
+      reply: `### 🔥 Top Bestseller Events on EventHub\n\nThese are our highest-booked, fastest-selling events right now! Click any card to book instantly:`,
+      events: top4.map((e) => toEventCardPayload(e, qty)),
+      redirect: { path: '/events?bestseller=true', label: 'View All Bestsellers', autoRedirect: intent.wantsDirectRedirect },
+      comparison: null,
+      bookings: [],
+      includeBookings: false,
+      supportEscalation: false
+    };
+  }
+
+  // 7. Specific Event / Direct Redirect / Event Search
+  if (hasStrongMatch && matchedEvents.length > 0) {
+    const topMatch = matchedEvents[0];
+    const isSingleTarget = (intent.wantsDirectRedirect || qty > 1) && matchedEvents.length >= 1;
+    const singleUrl = `/events/${topMatch._id}${qty > 1 ? `?qty=${qty}` : ''}`;
+    const filterUrl = buildFilterRedirectUrl(intent);
+
+    return {
+      reply: isSingleTarget
+        ? `### 🎯 Found: ${topMatch.title}\n\n- **Date:** ${new Date(topMatch.date).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' })}\n- **Venue:** ${topMatch.location}\n- **Price:** ${topMatch.isFree ? 'FREE' : `₹${topMatch.price}`} • **${topMatch.availableTickets} tickets left**\n\nOpening [${topMatch.title}](${singleUrl}) with **${qty} ticket(s)** ready to book!`
+        : `### 🎪 Top Matching Events on EventHub\n\nHere are the best live events matching your request. Click any card below to view details & book directly:`,
+      events: matchedEvents.slice(0, 4).map((e) => toEventCardPayload(e, qty)),
+      redirect: isSingleTarget
+        ? { path: singleUrl, label: qty > 1 ? `Book ${qty} Tickets →` : `Open ${topMatch.title}`, autoRedirect: intent.wantsDirectRedirect }
+        : { path: filterUrl, label: 'Explore All Matching Events →', autoRedirect: false },
+      comparison: null,
+      bookings: [],
+      includeBookings: false,
+      supportEscalation: false
+    };
+  }
+
+  // 8. General Greeting / Default Concierge
+  return {
+    reply: `Hello! 👋 Welcome to **EventHub AI Concierge**.\n\nAsk me anything in **English, Gujarati, or Hinglish**, for example:\n- *"Show 🔥 Bestseller events"* or *"Surat ma 500 ni niche events batav"*\n- *"Book 2 tickets for Sunburn Arena"*\n- *"Plan my weekend under ₹1500"*\n- *"Compare Arijit Singh and Sunburn"*\n- *"Check my bookings"* or *"Refund policy"*\n\nHere are today's **🔥 Bestseller Events** to explore:`,
+    events: bestsellers.slice(0, 3).map((e) => toEventCardPayload(e, 1)),
+    redirect: { path: '/events?bestseller=true', label: 'Browse All Bestsellers', autoRedirect: false },
+    comparison: null,
+    bookings: [],
+    includeBookings: false,
+    supportEscalation: false
+  };
+}
+
+/**
+ * Calls Hugging Face Inference Router (Qwen2.5-7B-Instruct / configurable HF_MODEL)
+ */
+async function callHuggingFace({ systemPrompt, history, message }) {
+  const hfToken = process.env.HF_TOKEN;
+  if (!hfToken) return null;
+
+  const modelName = process.env.HF_MODEL || 'Qwen/Qwen2.5-7B-Instruct';
+  const msgs = [
+    { role: 'system', content: systemPrompt },
+    ...(history || []).slice(-6).map((h) => ({
+      role: h.role === 'user' ? 'user' : 'assistant',
+      content: h.text
+    })),
+    { role: 'user', content: message }
+  ];
+
+  const resp = await withTimeout(
+    fetch('https://router.huggingface.co/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${hfToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: modelName,
+        messages: msgs,
+        max_tokens: 650,
+        temperature: 0.4
+      })
+    }),
+    10000
+  );
+
+  if (!resp.ok) {
+    const errText = await resp.text().catch(() => resp.statusText);
+    throw new Error(`HF ${resp.status}: ${errText.slice(0, 120)}`);
+  }
+
+  const data = await resp.json();
+  return data?.choices?.[0]?.message?.content || null;
+}
+
+/**
+ * Main AI Chat Concierge handler (Gemini Primary -> Hugging Face Fallback -> Live DB Domain Engine)
+ */
+async function chatWithAI({ message, history = [], role = 'user', user = null }) {
+  const [allEvents, userBookings] = await Promise.all([
+    fetchAnnotatedActiveEvents(),
+    fetchUserBookingsSummary(user)
+  ]);
+
+  const intent = parseUserIntent(message);
+  const { matchedEvents, hasStrongMatch, bestsellers } = await findRelevantEvents(allEvents, intent, message);
+
+  const eventMap = new Map(allEvents.map((e) => [String(e._id), e]));
+  const fallbackData = {
+    ...buildConciergeFallback({
+      message,
+      allEvents,
+      matchedEvents,
+      bestsellers,
+      hasStrongMatch,
+      intent,
+      user,
+      userBookings
+    }),
+    requestedQty: intent.requestedQty
+  };
+
+  // For instant deterministic user-only tools (own bookings / direct support escalation), still let LLM reply if available
+  const systemPrompt = buildSystemPrompt({
+    matchedEvents,
+    bestsellers,
+    user,
+    userBookings,
+    intent
+  });
+
+  // 1. Primary: Google Gemini (fastest lightweight model first)
+  const genAI = getGenAI();
+  if (genAI) {
+    const candidateModels = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
     for (const modelName of candidateModels) {
       try {
         const model = genAI.getGenerativeModel({
@@ -197,32 +733,53 @@ async function chatWithAI({ message, history = [], role = 'user' }) {
         });
 
         const chat = model.startChat({
-          history: (history || []).map(h => ({
+          history: (history || []).slice(-6).map((h) => ({
             role: h.role === 'user' ? 'user' : 'model',
             parts: [{ text: h.text }]
           }))
         });
 
-        const result = await withTimeout(chat.sendMessage(message), 10000);
-        const response = await result.response;
-        return response.text();
+        const result = await withTimeout(chat.sendMessage(message), 9000);
+        const text = result.response.text();
+        if (text) {
+          const parsed = parseStructuredResponse(text, eventMap, fallbackData);
+          return { ...parsed, provider: `gemini:${modelName}` };
+        }
       } catch (err) {
-        console.warn(`[GEMINI RETRY] ${modelName} error: ${err.message}. Trying next model...`);
+        console.warn(`[GEMINI RETRY] ${modelName} error: ${err.message}`);
       }
     }
-    // Fallback to domain engine if all models busy
-    return await fallbackChatResponse(message, role);
-  } catch (error) {
-    console.error('[GEMINI API ERROR]', error.message);
-    return await fallbackChatResponse(message, role);
   }
+
+  // 2. Fallback: Hugging Face (Qwen/Qwen2.5-7B-Instruct)
+  if (process.env.HF_TOKEN) {
+    try {
+      const hfText = await callHuggingFace({ systemPrompt, history, message });
+      if (hfText) {
+        const parsed = parseStructuredResponse(hfText, eventMap, fallbackData);
+        return { ...parsed, provider: `huggingface:${process.env.HF_MODEL || 'Qwen2.5-7B-Instruct'}` };
+      }
+    } catch (err) {
+      console.warn(`[HF FALLBACK ERROR] ${err.message}`);
+    }
+  }
+
+  // 3. Always-On Smart Live DB Concierge Fallback
+  return {
+    reply: fallbackData.reply,
+    events: fallbackData.events,
+    redirect: fallbackData.redirect,
+    comparison: fallbackData.comparison,
+    bookings: fallbackData.includeBookings ? fallbackData.bookings : [],
+    supportEscalation: fallbackData.supportEscalation,
+    provider: 'eventhub-smart-concierge'
+  };
 }
 
 /**
  * Admin AI Intelligence: Revenue & Popular Event Analytics
  */
 async function generateAdminInsights({ customPrompt = '' } = {}) {
-  // Aggregate real stats from MongoDB
   const [
     totalRevenueData,
     popularEvents,
@@ -233,7 +790,7 @@ async function generateAdminInsights({ customPrompt = '' } = {}) {
   ] = await Promise.all([
     Booking.aggregate([
       { $match: { status: 'confirmed' } },
-      { $group: { _id: null, totalRevenue: { $sum: '$totalAmount' }, totalTicketsSold: { $sum: '$ticketCount' } } }
+      { $group: { _id: null, totalRevenue: { $sum: '$totalAmount' }, totalTicketsSold: { $sum: '$quantity' } } }
     ]),
     Event.find()
       .sort({ participants: -1, availableTickets: 1 })
@@ -256,7 +813,7 @@ async function generateAdminInsights({ customPrompt = '' } = {}) {
     totalBookings: recentBookingsCount,
     totalEvents: totalEventsCount,
     totalUsers: totalUsersCount,
-    popularEvents: popularEvents.map(e => ({
+    popularEvents: popularEvents.map((e) => ({
       title: e.title,
       category: e.category,
       price: e.price,
@@ -264,7 +821,7 @@ async function generateAdminInsights({ customPrompt = '' } = {}) {
       totalCapacity: e.totalTickets,
       status: e.status
     })),
-    categoryBreakdown: categoryBreakdown.map(c => ({
+    categoryBreakdown: categoryBreakdown.map((c) => ({
       category: c._id || 'Uncategorized',
       eventsCount: c.count,
       avgPrice: Math.round(c.avgPrice || 0)
@@ -278,8 +835,8 @@ async function generateAdminInsights({ customPrompt = '' } = {}) {
       stats: analyticsSummary,
       insights: `### 📊 EventHub Executive AI Summary (Local Engine)
 - **Total Revenue Generated:** ₹${analyticsSummary.totalRevenue.toLocaleString()} across ${analyticsSummary.totalTicketsSold} tickets sold.
-- **Top Demand Categories:** ${analyticsSummary.categoryBreakdown.map(c => `${c.category} (${c.eventsCount} events, avg ₹${c.avgPrice})`).join(', ')}.
-- **Popular Events:** ${analyticsSummary.popularEvents.slice(0, 3).map(e => `"${e.title}" (${e.ticketsSold}/${e.totalCapacity} sold)`).join('; ')}.
+- **Top Demand Categories:** ${analyticsSummary.categoryBreakdown.map((c) => `${c.category} (${c.eventsCount} events, avg ₹${c.avgPrice})`).join(', ')}.
+- **Popular Events:** ${analyticsSummary.popularEvents.slice(0, 3).map((e) => `"${e.title}" (${e.ticketsSold}/${e.totalCapacity} sold)`).join('; ')}.
 
 ### 💡 Smart Recommendations for Organizers & Platform Growth:
 1. **Weekend Evening Primetime:** Events scheduled between Friday 6:00 PM and Sunday 9:00 PM experience 65% higher booking velocity.
@@ -290,7 +847,6 @@ async function generateAdminInsights({ customPrompt = '' } = {}) {
   }
 
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-3.6-flash' });
     const prompt = `
 You are the Chief Analytics Officer AI for EventHub. Analyze the following live platform data and generate an executive report:
 
@@ -308,15 +864,21 @@ FORMAT YOUR RESPONSE IN CLEAN MARKDOWN WITH:
 Keep numbers accurate to the provided metrics.
 `;
 
-    const result = await withTimeout(model.generateContent(prompt), 15000);
-    const response = await result.response;
-
-    return {
-      success: true,
-      stats: analyticsSummary,
-      insights: response.text(),
-      generatedAt: new Date()
-    };
+    for (const modelName of ['gemini-3.5-flash-lite', 'gemini-3.8-flash']) {
+      try {
+        const model = genAI.getGenerativeModel({ model: modelName });
+        const result = await withTimeout(model.generateContent(prompt), 12000);
+        return {
+          success: true,
+          stats: analyticsSummary,
+          insights: result.response.text(),
+          generatedAt: new Date()
+        };
+      } catch (e) {
+        console.warn(`[GEMINI ADMIN RETRY] ${modelName}: ${e.message}`);
+      }
+    }
+    throw new Error('All Gemini models unavailable');
   } catch (error) {
     console.error('[GEMINI ADMIN INSIGHTS ERROR]', error.message);
     return {

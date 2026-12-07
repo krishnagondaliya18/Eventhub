@@ -1,12 +1,35 @@
 const express = require('express');
+const jwt = require('jsonwebtoken');
 const router = express.Router();
+const User = require('../models/User');
 const { chatWithAI, generateAdminInsights } = require('../services/gemini.service');
 const { protect, adminOnly } = require('../middleware/auth');
 
 /**
+ * Optional auth helper: attaches req.user if valid Bearer token is provided,
+ * allowing guests to still chat seamlessly.
+ */
+async function attachOptionalUser(req) {
+  try {
+    if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+      const token = req.headers.authorization.split(' ')[1];
+      if (token && token !== 'null' && token !== 'undefined') {
+        const secret = process.env.JWT_SECRET || 'eventhub_super_secret_key_2024';
+        const decoded = jwt.verify(token, secret);
+        const user = await User.findById(decoded.id).select('-password').lean();
+        if (user) return user;
+      }
+    }
+  } catch {
+    // Ignore expired/invalid tokens for guest chat
+  }
+  return null;
+}
+
+/**
  * POST /api/ai/chat
- * User & Organizer intelligent chatbot
- * Body: { message: string, history?: Array, role?: string }
+ * Intelligent EventHub Concierge & Help Desk Agent
+ * Supports Gemini Primary + Hugging Face Qwen2.5 Fallback + Live MongoDB RAG + Direct Redirects
  */
 router.post('/chat', async (req, res) => {
   try {
@@ -15,16 +38,31 @@ router.post('/chat', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Message is required' });
     }
 
-    const reply = await chatWithAI({
+    const authUser = await attachOptionalUser(req);
+    const result = await chatWithAI({
       message: message.trim(),
-      history: history || [],
-      role: role || 'user'
+      history: Array.isArray(history) ? history : [],
+      role: authUser?.role || role || 'user',
+      user: authUser
     });
 
-    res.json({ success: true, reply });
+    res.json({
+      success: true,
+      reply: result.reply,
+      events: result.events || [],
+      redirect: result.redirect || null,
+      comparison: result.comparison || null,
+      bookings: result.bookings || [],
+      supportEscalation: Boolean(result.supportEscalation),
+      provider: result.provider || 'concierge'
+    });
   } catch (error) {
     console.error('[AI CHAT ERROR]', error);
-    res.status(500).json({ success: false, message: 'AI Assistant temporarily unavailable', error: error.message });
+    res.status(500).json({
+      success: false,
+      message: 'AI Assistant temporarily unavailable',
+      error: error.message
+    });
   }
 });
 

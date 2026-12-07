@@ -443,6 +443,13 @@ export const Home = () => {
               </button>
               <button
                 type="button"
+                className="quick-tag quick-tag-bestseller"
+                onClick={() => navigate('/events?bestseller=true')}
+              >
+                🔥 Bestsellers
+              </button>
+              <button
+                type="button"
                 className="quick-tag"
                 onClick={() => {
                   setSelectedBudget('under500');
@@ -474,6 +481,9 @@ export const Home = () => {
                     <div className="event-overlay">
                       <span className="event-title-overlay">{event.title}</span>
                     </div>
+                    {event.isBestseller && (
+                      <span className="event-bestseller-tag">🔥 Bestseller</span>
+                    )}
                     <span className={`event-price-tag ${event.isFree ? 'free' : ''}`}>
                       {getPrice(event)}
                     </span>

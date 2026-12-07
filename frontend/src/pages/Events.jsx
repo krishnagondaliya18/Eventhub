@@ -22,7 +22,8 @@ export const Events = () => {
     budget: searchParams.get('budget') || '',
     status: searchParams.get('status') || 'active',
     isFree: searchParams.get('isFree') || '',
-    isOnline: searchParams.get('isOnline') || ''
+    isOnline: searchParams.get('isOnline') || '',
+    bestseller: searchParams.get('bestseller') || ''
   });
 
   const searchTimeoutRef = useRef(null);
@@ -63,7 +64,7 @@ export const Events = () => {
       .then((res) => {
         setEvents(res.events || []);
         setTotal(res.total || 0);
-        setTotalPages(res.totalPages || 1);
+        setTotalPages(res.totalPages || Math.max(1, Math.ceil((res.total || 0) / 12)));
         setLoading(false);
       })
       .catch(() => {
@@ -79,7 +80,8 @@ export const Events = () => {
       budget: searchParams.get('budget') || '',
       status: searchParams.get('status') || 'active',
       isFree: searchParams.get('isFree') || '',
-      isOnline: searchParams.get('isOnline') || ''
+      isOnline: searchParams.get('isOnline') || '',
+      bestseller: searchParams.get('bestseller') || ''
     };
     setFilters(updated);
     loadEvents(updated, 1);
@@ -114,7 +116,8 @@ export const Events = () => {
       budget: '',
       status: 'active',
       isFree: '',
-      isOnline: ''
+      isOnline: '',
+      bestseller: ''
     };
     setPage(1);
     updateFiltersAndUrl(cleared);
@@ -136,32 +139,38 @@ export const Events = () => {
               </div>
               <div className="header-filters">
                 <button
-                  className={`filter-btn ${filters.status === 'active' && !filters.isFree && !filters.isOnline ? 'active' : ''}`}
-                  onClick={() => updateFiltersAndUrl({ ...filters, status: 'active', isFree: '', isOnline: '' })}
+                  className={`filter-btn ${filters.status === 'active' && !filters.isFree && !filters.isOnline && !filters.bestseller ? 'active' : ''}`}
+                  onClick={() => updateFiltersAndUrl({ ...filters, status: 'active', isFree: '', isOnline: '', bestseller: '' })}
                 >
                   ALL
                 </button>
                 <button
+                  className={`filter-btn filter-btn-bestseller ${filters.bestseller === 'true' ? 'active' : ''}`}
+                  onClick={() => updateFiltersAndUrl({ ...filters, bestseller: filters.bestseller === 'true' ? '' : 'true' })}
+                >
+                  🔥 BESTSELLER
+                </button>
+                <button
                   className={`filter-btn ${filters.isFree === 'false' ? 'active' : ''}`}
-                  onClick={() => updateFiltersAndUrl({ ...filters, isFree: 'false', isOnline: '' })}
+                  onClick={() => updateFiltersAndUrl({ ...filters, isFree: 'false', isOnline: '', bestseller: '' })}
                 >
                   PAID
                 </button>
                 <button
                   className={`filter-btn ${filters.isFree === 'true' ? 'active' : ''}`}
-                  onClick={() => updateFiltersAndUrl({ ...filters, isFree: 'true', isOnline: '' })}
+                  onClick={() => updateFiltersAndUrl({ ...filters, isFree: 'true', isOnline: '', bestseller: '' })}
                 >
                   FREE
                 </button>
                 <button
                   className={`filter-btn ${filters.isOnline === 'true' ? 'active' : ''}`}
-                  onClick={() => updateFiltersAndUrl({ ...filters, isOnline: 'true', isFree: '' })}
+                  onClick={() => updateFiltersAndUrl({ ...filters, isOnline: 'true', isFree: '', bestseller: '' })}
                 >
                   ONLINE
                 </button>
                 <button
                   className={`filter-btn ${filters.isOnline === 'false' ? 'active' : ''}`}
-                  onClick={() => updateFiltersAndUrl({ ...filters, isOnline: 'false', isFree: '' })}
+                  onClick={() => updateFiltersAndUrl({ ...filters, isOnline: 'false', isFree: '', bestseller: '' })}
                 >
                   OFFLINE
                 </button>
@@ -311,7 +320,8 @@ export const Events = () => {
                           {getPrice(event)}
                         </span>
                         <span className="event-cat-tag">{event.category}</span>
-                        {event.isOnline && <span className="event-online-tag">Online</span>}
+                        {event.isBestseller && <span className="event-bestseller-tag">🔥 Bestseller</span>}
+                        {!event.isBestseller && event.isOnline && <span className="event-online-tag">Online</span>}
                       </div>
                       <div className="event-info">
                         <h3>{event.title}</h3>

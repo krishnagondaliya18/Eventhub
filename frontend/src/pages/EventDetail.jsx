@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
@@ -9,12 +9,14 @@ import './EventDetail.css';
 
 export const EventDetail = () => {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user, isLoggedIn } = useAuth();
 
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [quantity, setQuantity] = useState(1);
+  const initialQty = Math.max(1, Math.min(10, parseInt(searchParams.get('qty') || '1', 10) || 1));
+  const [quantity, setQuantity] = useState(initialQty);
   const [processing, setProcessing] = useState(false);
   const [processingMsg, setProcessingMsg] = useState('');
   const [alreadyBooked, setAlreadyBooked] = useState(false);
@@ -34,7 +36,12 @@ export const EventDetail = () => {
   const loadEvent = () => {
     eventService.getEvent(id)
       .then((res) => {
-        setEvent(res.event);
+        const ev = res.event;
+        setEvent(ev);
+        const paramQty = parseInt(searchParams.get('qty') || '1', 10) || 1;
+        if (ev && paramQty > 1) {
+          setQuantity(Math.max(1, Math.min(paramQty, ev.availableTickets || 10, 10)));
+        }
         setLoading(false);
       })
       .catch(() => {
@@ -339,7 +346,12 @@ export const EventDetail = () => {
           style={{ backgroundImage: `url(${event.image || '/assets/default-event.jpg'})` }}
         >
           <div className="hero-overlay">
-            <h1>{event.title}</h1>
+            <div>
+              {event.isBestseller && (
+                <span className="detail-bestseller-pill">🔥 Bestseller Event</span>
+              )}
+              <h1>{event.title}</h1>
+            </div>
           </div>
         </div>
 

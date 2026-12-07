@@ -32,6 +32,23 @@
   border-color: var(--primary);
   color: #fff;
 }
+.events-page-root .filter-btn-bestseller {
+  border-color: #f59e0b;
+  color: #d97706;
+}
+.events-page-root .filter-btn-bestseller.active, .events-page-root .filter-btn-bestseller:hover {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  border-color: #ea580c;
+  color: #fff;
+}
+.events-page-root .event-bestseller-tag {
+  position: absolute; top: 10px; left: 10px;
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #fff;
+  padding: 3px 10px; border-radius: 20px;
+  font-size: 11px; font-weight: 800;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.4);
+}
 
 .events-page-root .events-body {
   display: grid;

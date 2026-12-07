@@ -30,6 +30,21 @@ router.get('/my/created', protect, async (req, res) => {
   }
 });
 
+// Helper: annotate events with live sales metrics and Bestseller badge
+function annotateBestsellerFlags(eventsList) {
+  return eventsList.map((ev) => {
+    const obj = typeof ev.toObject === 'function' ? ev.toObject() : { ...ev };
+    const total = Number(obj.totalTickets) || 0;
+    const avail = Number(obj.availableTickets) || 0;
+    const sold = Math.max(0, total - avail);
+    const soldPercent = total > 0 ? Math.round((sold / total) * 100) : 0;
+    obj.ticketsSold = sold;
+    obj.soldPercent = soldPercent;
+    obj.isBestseller = Boolean(obj.isBestseller || sold >= 300 || soldPercent >= 38);
+    return obj;
+  });
+}
+
 // GET /api/events — public (only active/approved events by default)
 router.get('/', async (req, res) => {
   try {
@@ -44,6 +59,7 @@ router.get('/', async (req, res) => {
       maxPrice,
       isFree,
       isOnline,
+      bestseller,
       page = 1,
       limit = 10
     } = req.query;
@@ -109,18 +125,37 @@ router.get('/', async (req, res) => {
       ];
     }
 
-    const skip = (page - 1) * limit;
-    const [total, events] = await Promise.all([
+    const pageNum = Math.max(1, Number(page) || 1);
+    const limitNum = Math.max(1, Number(limit) || 10);
+    const skip = (pageNum - 1) * limitNum;
+
+    if (bestseller === 'true') {
+      const allMatched = await Event.find(filter)
+        .populate('organizer', 'name email avatar')
+        .lean();
+
+      const annotated = annotateBestsellerFlags(allMatched)
+        .sort((a, b) => (b.ticketsSold - a.ticketsSold) || (b.soldPercent - a.soldPercent) || (new Date(a.date) - new Date(b.date)));
+
+      const bestsellersOnly = annotated.filter((e, idx) => e.isBestseller || idx < 12)
+        .map((e) => ({ ...e, isBestseller: true }));
+
+      const paged = bestsellersOnly.slice(skip, skip + limitNum);
+      return res.json({ success: true, total: bestsellersOnly.length, page: pageNum, events: paged });
+    }
+
+    const [total, rawEvents] = await Promise.all([
       Event.countDocuments(filter),
       Event.find(filter)
         .populate('organizer', 'name email avatar')
         .sort({ date: 1 })
         .skip(skip)
-        .limit(Number(limit))
+        .limit(limitNum)
         .lean()
     ]);
 
-    res.json({ success: true, total, page: Number(page), events });
+    const events = annotateBestsellerFlags(rawEvents);
+    res.json({ success: true, total, page: pageNum, events });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -159,9 +194,10 @@ router.get('/suggestions', async (req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     await syncEventStatus(true); // instant check on single event fetch
-    const event = await Event.findById(req.params.id)
+    const eventDoc = await Event.findById(req.params.id)
       .populate('organizer', 'name email avatar');
-    if (!event) return res.status(404).json({ success: false, message: 'Event not found' });
+    if (!eventDoc) return res.status(404).json({ success: false, message: 'Event not found' });
+    const [event] = annotateBestsellerFlags([eventDoc]);
     res.json({ success: true, event });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

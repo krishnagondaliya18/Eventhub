@@ -482,6 +482,19 @@
   padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600;
 }
 .home-page-root .event-price-tag.free { background: #28a745; }
+.home-page-root .event-bestseller-tag {
+  position: absolute; top: 10px; left: 10px;
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #fff;
+  padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 800;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.4);
+  letter-spacing: 0.2px;
+}
+.home-page-root .quick-tag-bestseller {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(234, 88, 12, 0.3));
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fde68a;
+}
 
 .home-page-root .event-info { padding: 14px 16px; }
 .home-page-root .event-info h3 {
