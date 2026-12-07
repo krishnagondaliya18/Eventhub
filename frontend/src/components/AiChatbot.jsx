@@ -322,7 +322,7 @@ export const AiChatbot = () => {
               <div>
                 <h4 className="ai-header-title">EventHub AI Concierge</h4>
                 <span className="ai-header-status">
-                  <span className="status-dot"></span> Gemini + HuggingFace • Live Events
+                  <span className="status-dot"></span> 24/7 Live Support &amp; Guide
                 </span>
               </div>
             </div>
@@ -539,10 +539,7 @@ export const AiChatbot = () => {
                         </button>
                       )}
 
-                      <span className="ai-msg-time">
-                        {msg.time}
-                        {msg.provider && ` • ${msg.provider.split(':')[0]}`}
-                      </span>
+                      <span className="ai-msg-time">{msg.time}</span>
                     </div>
                   </div>
                 ))}
