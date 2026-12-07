@@ -249,13 +249,13 @@ async function findRelevantEvents(allEvents, intent, message) {
 
   scored.sort((a, b) => (b.score - a.score) || (b.event.ticketsSold - a.event.ticketsSold));
 
-  // Take top 20 candidates and optionally boost via Hugging Face embeddings
-  const topCandidates = scored.slice(0, 20).map((s) => s.event);
+  // Scan up to 60 candidates with Hugging Face semantic embeddings so "mood & vibe" queries match across the full catalog
+  const candidateSlice = scored.slice(0, 60);
   if (process.env.HF_TOKEN && intent.tokens.length > 0 && !intent.wantsBestseller) {
-    const hfScores = await getHuggingFaceSemanticScores(message, topCandidates);
+    const hfScores = await getHuggingFaceSemanticScores(message, candidateSlice.map((s) => s.event));
     if (hfScores) {
-      topCandidates.forEach((ev, idx) => {
-        scored[idx].score += (hfScores[idx] || 0) * 15;
+      candidateSlice.forEach((item, idx) => {
+        item.score += (hfScores[idx] || 0) * 18;
       });
       scored.sort((a, b) => b.score - a.score);
     }
