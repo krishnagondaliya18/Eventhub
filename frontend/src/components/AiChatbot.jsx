@@ -69,7 +69,7 @@ export const AiChatbot = () => {
   const [messages, setMessages] = useState([
     {
       sender: 'ai',
-      text: 'Hello! 👋 Welcome to **EventHub AI Concierge**.\n\nAsk me in **English, Gujarati, or Hinglish**! I know all **live events, Bestsellers, prices, seats & policies**:\n- 🔥 **Bestseller & Live Events:** *"Show Bestsellers"* or *"Surat ma 500 ni niche events"*\n- 🎟️ **Instant Book Redirect:** *"Book 2 tickets for Sunburn Arena"*\n- 🗓️ **Weekend Planner:** *"Plan my weekend under ₹1500"*\n- ⚖️ **Compare Events:** *"Compare Arijit Singh and Sunburn"*\n- 📄 **My Bookings & PDF Pass:** *"Check my bookings"*',
+      text: 'Hello! 👋 Welcome to **EventHub Assistant**.\n\nChat with me naturally about anything — questions, ideas, coding, daily tips — OR ask me about **EventHub** live events, 🔥 Bestsellers, ticket booking, bookings & support!\n\n- 🔥 **Bestsellers & Search:** *"Show Bestsellers"* or *"Surat ma 500 ni niche events"*\n- 🎟️ **Instant Book:** *"Book 2 tickets for Arijit Singh"*\n- 🗓️ **Weekend Planner:** *"Plan my weekend under ₹1500"*\n- 💬 **Normal Chat:** Ask me anything in English, Gujarati, or Hinglish!',
       time: formatTime()
     }
   ]);
@@ -586,7 +586,7 @@ export const AiChatbot = () => {
                   type="text"
                   value={inputMessage}
                   onChange={(e) => setInputMessage(e.target.value)}
-                  placeholder={isListening ? 'Listening...' : 'Ask about events, bestsellers, bookings...'}
+                  placeholder={isListening ? 'Listening...' : 'Chat normally or ask about events, bookings...'}
                   className="ai-input-field"
                   autoComplete="off"
                   disabled={isLoading}

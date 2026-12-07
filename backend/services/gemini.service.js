@@ -322,7 +322,7 @@ function buildFilterRedirectUrl(intent) {
   return qs ? `/events?${qs}` : '/events';
 }
 
-function buildSystemPrompt({ matchedEvents, bestsellers, user, userBookings, intent }) {
+function buildSystemPrompt({ matchedEvents, bestsellers, user, userBookings, intent, isEventQuery }) {
   const formatLine = (e) => {
     const d = new Date(e.date).toLocaleDateString('en-IN', {
       weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
@@ -341,32 +341,38 @@ function buildSystemPrompt({ matchedEvents, bestsellers, user, userBookings, int
     : '\n### LOGGED-IN USER: Guest (not signed in). Suggest logging in at /login when booking or checking personal tickets.';
 
   return `
-You are "EventHub AI Concierge", the official 24/7 smart assistant for EventHub (an online event ticketing & hosting platform across India).
-Support Email: support@eventhub.com | Payment: Official Razorpay In-Built Checkout (UPI, GPay, PhonePe, Paytm, Cards, Netbanking).
+You are "EventHub AI", an intelligent, warm, natural conversational AI assistant (just like ChatGPT, Gemini, or Claude) AND the official 24/7 live concierge for **EventHub**.
 
-### EVENTHUB PLATFORM KNOWLEDGE:
-- Home (/), Events Catalog (/events), Bestseller Filter (/events?bestseller=true), My Bookings (/bookings), Host Events (/organizer/events), Contact (/contact), Refund Policy (/refund-policy).
-- Booking Rules: Login required; 1–10 tickets per order. Free events = ₹0 instant registration. Paid events = Base (price × qty) + Processing Fee (max ₹50 or 2.5%) + GST (8.5%). Instant A4 PDF Pass with QR code emailed & downloadable in /bookings.
-- Automated 24-Hour Reminder: Server emails confirmed attendees 18–48h before event with PDF pass.
-- Refund & Cancellation Policy: >48h before event = 100% refund (5–7 business days); 24–48h = 50% refund; <24h = Non-refundable; Organizer/Admin cancel = 100% automatic refund.
-- Hosting Events: Organizers create events at /organizer/events -> enters Pending status -> Admin approves -> goes live.
-- Language Rule: Reply naturally in the SAME language/style as the user (English, Gujarati, or Hinglish). Keep formatting crisp with Markdown.
+### DUAL CAPABILITY RULES:
+1. **Natural General Conversation (ChatGPT / Gemini / Claude style)**:
+   - You can talk naturally about ANYTHING! Casual greetings ("hi", "kem chho", "how are you"), jokes, general knowledge, coding/study help, writing, daily advice, travel tips, or open-ended discussions.
+   - Match the user's exact language and tone naturally (**English, Gujarati, or Hinglish** — e.g. if user writes "kem chho" or "ek joke ke", reply fluently in warm Gujarati/Hinglish!).
+   - **IMPORTANT**: If the user is just having a normal/general conversation (NOT asking about events, tickets, prices, Bestsellers, bookings, or EventHub policies), DO NOT force EventHub ads, event cards, or redirects into your answer! Set "eventIds": [] and "redirect": null in ACTION_JSON.
 
-### TOP MATCHED LIVE EVENTS IN DATABASE (REAL DATA — NEVER INVENT EVENTS OR IDS):
+2. **Official EventHub Concierge & Live Database Expert**:
+   - Whenever the user asks about events, concerts, workshops, Bestsellers, city/budget recommendations, ticket booking, pricing, Razorpay checkout, PDF passes, refunds, or hosting events, use the LIVE EventHub data below:
+   - Platform Routes: Home (/), Events Catalog (/events), Bestseller Filter (/events?bestseller=true), My Bookings (/bookings), Host Events (/organizer/events), Contact (/contact), Refund Policy (/refund-policy).
+   - Booking & Pricing: Login required; 1–10 tickets/order. Free = ₹0 instant registration. Paid = Base (price × qty) + Processing Fee (max ₹50 or 2.5%) + GST (8.5%). Instant A4 PDF Pass with QR code emailed & in /bookings. Official Razorpay In-Built Checkout (UPI/GPay/PhonePe/Paytm/Cards/Netbanking).
+   - 24h Reminders: Automated server reminder email 18–48h before event with PDF pass.
+   - Refund Policy: >48h = 100% refund (5–7 days); 24–48h = 50% refund; <24h = Non-refundable; Organizer/Admin cancel = 100% auto-refund.
+   - Hosting: /organizer/events -> Pending -> Admin approves -> Live. Support: support@eventhub.com.
+
+${isEventQuery ? `### RELEVANT LIVE EVENTS IN DATABASE (REAL DATA — NEVER INVENT EVENTS OR IDS):
 ${eventLines || 'No exact match found.'}
 
 ### TOP BESTSELLER EVENTS RIGHT NOW:
-${bestsellerLines}
+${bestsellerLines}` : `### EVENTHUB REFERENCE (Only use if user brings up EventHub):
+Top Bestsellers available on EventHub right now if needed:
+${bestsellerLines.split('\n').slice(0, 3).join('\n')}`}
 ${bookingSection}
 
 ### STRICT STRUCTURED OUTPUT CONTRACT:
-Write a helpful, friendly response in clean Markdown (with clickable markdown links like [Event Title](/events/<ID>)).
-THEN, at the VERY END of your response, append an action block EXACTLY in this format so the UI can render interactive Event Cards, Comparison tables, Booking passes, and Redirect buttons:
+Reply naturally in clean Markdown. Then at the VERY END of your response, append this exact JSON block:
 <<<ACTION_JSON>>>
 {
-  "eventIds": ["<exact_event_id_1>", "<exact_event_id_2>"],
+  "eventIds": [],
   "requestedQty": ${intent.requestedQty},
-  "redirect": { "path": "/events/<id_or_filter_url>", "label": "View Event / Open Filtered Events", "autoRedirect": false },
+  "redirect": null,
   "compareIds": [],
   "includeBookings": false,
   "supportEscalation": false
@@ -374,12 +380,11 @@ THEN, at the VERY END of your response, append an action block EXACTLY in this f
 <<<END_ACTION_JSON>>>
 
 Rules for ACTION_JSON:
-- Put up to 4 most relevant exact MongoDB IDs from LIVE EVENTS above in "eventIds".
-- If the user asks to compare 2 events, put their 2 exact IDs in "compareIds".
-- If the user asks to open/book a specific event (e.g. "open AI Summit", "book 2 tickets for Sunburn"), set "redirect.path" to "/events/<ID>${intent.requestedQty > 1 ? `?qty=${intent.requestedQty}` : ''}" and set "autoRedirect": ${intent.wantsDirectRedirect ? 'true' : 'false'}.
-- If the user asks to view filtered listings (e.g. Surat music events, Bestsellers), set "redirect.path" to a valid filter URL like "/events?location=Surat&category=Music" or "/events?bestseller=true".
-- If the user asks about their bookings/tickets, set "includeBookings": true.
-- If the user reports a payment/refund issue or asks for human support ticket, set "supportEscalation": true.
+- For **normal/general chat** (greetings, jokes, GK, coding, casual talk): keep "eventIds": [], "redirect": null, "compareIds": [], "includeBookings": false, "supportEscalation": false.
+- For **event queries**: put up to 4 matching exact IDs from LIVE EVENTS in "eventIds", and set "redirect": { "path": "${buildFilterRedirectUrl(intent)}", "label": "...", "autoRedirect": ${intent.wantsDirectRedirect ? 'true' : 'false'} } (or "/events/<exact_id>${intent.requestedQty > 1 ? `?qty=${intent.requestedQty}` : ''}" if targeting a single event).
+- If comparing 2 events: put 2 exact IDs in "compareIds".
+- If checking bookings/passes: set "includeBookings": true.
+- If reporting payment/refund failure or asking for support ticket: set "supportEscalation": true.
 `;
 }
 
@@ -401,40 +406,42 @@ function parseStructuredResponse(rawText, eventMap, fallbackData) {
   }
 
   let finalEvents = fallbackData.events;
-  if (action && Array.isArray(action.eventIds) && action.eventIds.length > 0) {
+  if (action && Array.isArray(action.eventIds)) {
     const qty = Math.max(1, Math.min(10, Number(action.requestedQty) || fallbackData.requestedQty || 1));
-    const resolved = action.eventIds
+    finalEvents = action.eventIds
       .map((id) => eventMap.get(String(id)))
       .filter(Boolean)
       .slice(0, 4)
       .map((ev) => toEventCardPayload(ev, qty));
-    if (resolved.length > 0) {
-      finalEvents = resolved;
-    }
   }
 
   let finalComparison = fallbackData.comparison;
-  if (action && Array.isArray(action.compareIds) && action.compareIds.length >= 2) {
-    const comp = action.compareIds
-      .map((id) => eventMap.get(String(id)))
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((ev) => toEventCardPayload(ev, 1));
-    if (comp.length >= 2) {
-      finalComparison = comp;
+  if (action && Array.isArray(action.compareIds)) {
+    if (action.compareIds.length >= 2) {
+      const comp = action.compareIds
+        .map((id) => eventMap.get(String(id)))
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((ev) => toEventCardPayload(ev, 1));
+      finalComparison = comp.length >= 2 ? comp : null;
+    } else {
+      finalComparison = null;
     }
   }
 
-  const redirect = (action?.redirect?.path && action.redirect.path.startsWith('/'))
-    ? {
-        path: action.redirect.path,
-        label: action.redirect.label || 'Open Page',
-        autoRedirect: Boolean(action.redirect.autoRedirect)
-      }
-    : fallbackData.redirect;
+  let redirect = fallbackData.redirect;
+  if (action && 'redirect' in action) {
+    redirect = (action.redirect?.path && action.redirect.path.startsWith('/'))
+      ? {
+          path: action.redirect.path,
+          label: action.redirect.label || 'Open Page',
+          autoRedirect: Boolean(action.redirect.autoRedirect)
+        }
+      : null;
+  }
 
   const includeBookings = action?.includeBookings ?? fallbackData.includeBookings;
-  const supportEscalation = Boolean(action?.supportEscalation || fallbackData.supportEscalation);
+  const supportEscalation = Boolean(action?.supportEscalation ?? fallbackData.supportEscalation);
 
   return {
     reply: cleanText,
@@ -452,6 +459,26 @@ function parseStructuredResponse(rawText, eventMap, fallbackData) {
 function buildConciergeFallback({ message, allEvents, matchedEvents, bestsellers, hasStrongMatch, intent, user, userBookings }) {
   const lower = message.toLowerCase();
   const qty = intent.requestedQty;
+
+  // 0. Casual conversational chat / greetings / jokes when no explicit event/ticket keyword is asked
+  const explicitEventWord = /\b(event|events|ticket|tickets|book|booking|pass|festival|concert|summit|expo|workshop|marathon|match|ipl|comedy|music|sports|tech|food|art|films|parties|science|bestseller|baseler|refund|cancel|payment|upi|razorpay|host|organizer)\b/i.test(lower);
+  if (!explicitEventWord && (
+    /^(hi|hello|hey|hii+|namaste|kem\s*chh?o|good\s*(morning|afternoon|evening|night)|how\s*are\s*you|kaisa\s*hai|majama)\b/i.test(lower.trim()) ||
+    /\b(joke|shayari|poem|story|meaning|define|explain|code|python|javascript|react|who\s+is|what\s+is)\b/i.test(lower)
+  )) {
+    const isGuj = /(kem|majama|namaste|gujarati|sambhlav|bol)/i.test(lower);
+    return {
+      reply: isGuj
+        ? `હું એકદમ મજામાં છું! 😊\n\nએક મસ્ત નાનો જોક:\n*શિક્ષક:* "તારું હોમવર્ક ક્યાં છે?"\n*વિદ્યાર્થી:* "સર, મેં વાદળ (Cloud) માં સેવ કર્યું હતું, પણ અત્યારે વરસાદ પડે છે એટલે ડાઉનલોડ નથી થતું!" 😄\n\nબોલો, બીજી કોઈ મદદ કરું કે કોઈ EventHub ઇવેન્ટ બતાવું?`
+        : `Hey there! 👋 I'm doing great! Feel free to ask me anything — general questions, coding, jokes, or **EventHub** events & bookings!`,
+      events: [],
+      redirect: null,
+      comparison: null,
+      bookings: [],
+      includeBookings: false,
+      supportEscalation: false
+    };
+  }
 
   // 1. User Bookings Inquiry
   if (intent.wantsBookingLookup) {
@@ -630,11 +657,39 @@ function buildConciergeFallback({ message, allEvents, matchedEvents, bestsellers
     };
   }
 
-  // 8. General Greeting / Default Concierge
+  // 8. Conversational Greetings / Small Talk (when no event query was asked)
+  if (/^(hi|hello|hey|hii+|namaste|kem\s*chh?o|good\s*(morning|afternoon|evening|night)|how\s*are\s*you|kaisa\s*hai|majama)\b/i.test(lower.trim())) {
+    const isGuj = /(kem|majama|namaste)/i.test(lower);
+    return {
+      reply: isGuj
+        ? `નમસ્તે! હું એકદમ મજામાં છું 😊 તમે કેમ છો?\n\nતમે મારી સાથે કોઈ પણ સામાન્ય વાતચીત, પ્રશ્નો કે પછી **EventHub** ની કોઈપણ ઇવેન્ટ/બુકિંગ વિશે પૂછી શકો છો. આજે શું મદદ કરું?`
+        : `Hey there! 👋 I'm doing great, thanks for asking! How can I help you today?\n\nFeel free to chat with me about anything — general questions, ideas, coding, or finding **live events & bestsellers** on EventHub!`,
+      events: [],
+      redirect: null,
+      comparison: null,
+      bookings: [],
+      includeBookings: false,
+      supportEscalation: false
+    };
+  }
+
+  if (/\b(thanks|thank\s*you|thx|shukriya|aabhar|dhanyawad|ok|okay|nice|great|awesome|cool)\b/i.test(lower.trim()) && lower.trim().length < 40) {
+    return {
+      reply: `You're very welcome! 😊 Let me know anytime if you need help with anything else.`,
+      events: [],
+      redirect: null,
+      comparison: null,
+      bookings: [],
+      includeBookings: false,
+      supportEscalation: false
+    };
+  }
+
+  // 9. General Default Concierge
   return {
-    reply: `Hello! 👋 Welcome to **EventHub AI Concierge**.\n\nAsk me anything in **English, Gujarati, or Hinglish**, for example:\n- *"Show 🔥 Bestseller events"* or *"Surat ma 500 ni niche events batav"*\n- *"Book 2 tickets for Sunburn Arena"*\n- *"Plan my weekend under ₹1500"*\n- *"Compare Arijit Singh and Sunburn"*\n- *"Check my bookings"* or *"Refund policy"*\n\nHere are today's **🔥 Bestseller Events** to explore:`,
-    events: bestsellers.slice(0, 3).map((e) => toEventCardPayload(e, 1)),
-    redirect: { path: '/events?bestseller=true', label: 'Browse All Bestsellers', autoRedirect: false },
+    reply: `Hello! 👋 I'm here to help!\n\nYou can chat with me normally about anything, or ask about **EventHub** events, bestsellers, bookings, and support:\n- *"Show 🔥 Bestseller events"* or *"Surat ma 500 ni niche events batav"*\n- *"Book 2 tickets for Arijit Singh"*\n- *"Plan my weekend under ₹1500"*`,
+    events: [],
+    redirect: null,
     comparison: null,
     bookings: [],
     includeBookings: false,
@@ -697,6 +752,20 @@ async function chatWithAI({ message, history = [], role = 'user', user = null })
   const intent = parseUserIntent(message);
   const { matchedEvents, hasStrongMatch, bestsellers } = await findRelevantEvents(allEvents, intent, message);
 
+  const isEventQuery = Boolean(
+    hasStrongMatch ||
+    intent.matchedCity ||
+    intent.matchedCategory ||
+    intent.budget ||
+    intent.wantsBestseller ||
+    intent.wantsBookingLookup ||
+    intent.wantsWeekendPlan ||
+    intent.wantsCompare ||
+    intent.wantsSupportEscalation ||
+    intent.wantsDirectRedirect ||
+    /\b(event|events|ticket|tickets|book|booking|pass|refund|cancel|payment|upi|razorpay|host|organizer|eventhub|remind|venue|price|discount)\b/i.test(message)
+  );
+
   const eventMap = new Map(allEvents.map((e) => [String(e._id), e]));
   const fallbackData = {
     ...buildConciergeFallback({
@@ -712,19 +781,19 @@ async function chatWithAI({ message, history = [], role = 'user', user = null })
     requestedQty: intent.requestedQty
   };
 
-  // For instant deterministic user-only tools (own bookings / direct support escalation), still let LLM reply if available
   const systemPrompt = buildSystemPrompt({
     matchedEvents,
     bestsellers,
     user,
     userBookings,
-    intent
+    intent,
+    isEventQuery
   });
 
-  // 1. Primary: Google Gemini (fastest lightweight model first)
+  // 1. Primary: Google Gemini (fastest verified models first)
   const genAI = getGenAI();
   if (genAI) {
-    const candidateModels = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+    const candidateModels = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
     for (const modelName of candidateModels) {
       try {
         const model = genAI.getGenerativeModel({
@@ -739,7 +808,7 @@ async function chatWithAI({ message, history = [], role = 'user', user = null })
           }))
         });
 
-        const result = await withTimeout(chat.sendMessage(message), 9000);
+        const result = await withTimeout(chat.sendMessage(message), 15000);
         const text = result.response.text();
         if (text) {
           const parsed = parseStructuredResponse(text, eventMap, fallbackData);
@@ -864,7 +933,7 @@ FORMAT YOUR RESPONSE IN CLEAN MARKDOWN WITH:
 Keep numbers accurate to the provided metrics.
 `;
 
-    for (const modelName of ['gemini-3.5-flash-lite', 'gemini-3.8-flash']) {
+    for (const modelName of ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite']) {
       try {
         const model = genAI.getGenerativeModel({ model: modelName });
         const result = await withTimeout(model.generateContent(prompt), 12000);
