@@ -166,4 +166,65 @@ describe('Authentication API (/api/auth)', () => {
       expect(res.body.user.email).toBe('verified@example.com');
     });
   });
+
+  describe('Continue with Google (/api/auth/google)', () => {
+    it('should expose Google config status cleanly', async () => {
+      const res = await request(app).get('/api/auth/google/config');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(typeof res.body.enabled).toBe('boolean');
+    });
+
+    it('should reject invalid Google email when OAuth client ID is not set', async () => {
+      const prevClientId = process.env.GOOGLE_CLIENT_ID;
+      delete process.env.GOOGLE_CLIENT_ID;
+      try {
+        const res = await request(app)
+          .post('/api/auth/google')
+          .send({ email: 'not-an-email' });
+
+        expect(res.statusCode).toBe(400);
+        expect(res.body.success).toBe(false);
+        expect(res.body.message).toMatch(/valid Google email/i);
+      } finally {
+        if (prevClientId !== undefined) process.env.GOOGLE_CLIENT_ID = prevClientId;
+      }
+    });
+
+    it('should create/login user cleanly with formatted name when OAuth client ID is unset', async () => {
+      const prevClientId = process.env.GOOGLE_CLIENT_ID;
+      delete process.env.GOOGLE_CLIENT_ID;
+      try {
+        const res = await request(app)
+          .post('/api/auth/google')
+          .send({ email: 'kiran.patel@gmail.com', role: 'organizer' });
+
+        expect(res.statusCode).toBe(200);
+        expect(res.body.success).toBe(true);
+        expect(res.body.token).toBeDefined();
+        expect(res.body.user.email).toBe('kiran.patel@gmail.com');
+        expect(res.body.user.name).toBe('Kiran Patel');
+        expect(res.body.user.role).toBe('organizer');
+      } finally {
+        if (prevClientId !== undefined) process.env.GOOGLE_CLIENT_ID = prevClientId;
+      }
+    });
+
+    it('should require verified token when GOOGLE_CLIENT_ID is configured', async () => {
+      const prevClientId = process.env.GOOGLE_CLIENT_ID;
+      process.env.GOOGLE_CLIENT_ID = 'test-client-id.apps.googleusercontent.com';
+      try {
+        const res = await request(app)
+          .post('/api/auth/google')
+          .send({ email: 'spoof@gmail.com' });
+
+        expect(res.statusCode).toBe(401);
+        expect(res.body.success).toBe(false);
+        expect(res.body.message).toMatch(/verification token is required/i);
+      } finally {
+        if (prevClientId === undefined) delete process.env.GOOGLE_CLIENT_ID;
+        else process.env.GOOGLE_CLIENT_ID = prevClientId;
+      }
+    });
+  });
 });

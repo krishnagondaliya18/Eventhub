@@ -195,37 +195,71 @@
 }
 
 .auth-page .google-custom-box {
-  padding-top: 12px;
-  border-top: 1px dashed #e5e7eb;
+  padding-top: 4px;
 }
 
-.auth-page .google-custom-box label {
+.auth-page .google-field {
+  margin-bottom: 12px;
+}
+
+.auth-page .google-field label {
   display: block;
   font-size: 12px;
   font-weight: 600;
-  color: #4b5563;
-  margin-bottom: 8px;
+  color: #374151;
+  margin-bottom: 6px;
 }
 
-.auth-page .g-input-row {
-  display: flex;
-  gap: 8px;
-}
-
-.auth-page .g-input-row input {
-  flex: 1;
+.auth-page .google-field input {
+  width: 100%;
+  box-sizing: border-box;
   background: #ffffff;
   color: #111827;
   border: 1px solid #d1d5db;
   padding: 10px 12px;
-  border-radius: 8px;
-  font-size: 13px;
+  border-radius: 10px;
+  font-size: 14px;
   outline: none;
 }
 
-.auth-page .g-input-row input:focus {
+.auth-page .google-field input:focus {
   border-color: #4285f4;
-  box-shadow: 0 0 0 2px rgba(66, 133, 244, 0.2);
+  box-shadow: 0 0 0 3px rgba(66, 133, 244, 0.16);
+}
+
+.auth-page .google-modal-error {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.auth-page .google-modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.auth-page .google-cancel-btn {
+  width: 100%;
+  padding: 11px 16px;
+  border: none;
+  border-top: 1px solid #f3f4f6;
+  background: #f9fafb;
+  color: #4b5563;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.auth-page .google-cancel-btn:hover {
+  background: #f3f4f6;
+  color: #111827;
 }
 
 .auth-page .google-modal-footer {

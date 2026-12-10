@@ -11,6 +11,11 @@ export const authService = {
     return res.data;
   },
 
+  async getGoogleConfig() {
+    const res = await api.get('/auth/google/config');
+    return res.data;
+  },
+
   async loginWithGoogle(data) {
     const res = await api.post('/auth/google', data);
     return res.data;

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import GoogleAuthButton from '../../components/GoogleAuthButton';
 import './Register.css';
 
 export const Register = () => {
   const navigate = useNavigate();
-  const { register, loginWithGoogle } = useAuth();
+  const { register } = useAuth();
 
   const [form, setForm] = useState({
     name: '',
@@ -17,11 +18,6 @@ export const Register = () => {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  // Google modal
-  const [showGoogleModal, setShowGoogleModal] = useState(false);
-  const [googleEmail, setGoogleEmail] = useState('');
-  const [googleLoading, setGoogleLoading] = useState(false);
 
   const handleRegister = async (e) => {
     if (e) e.preventDefault();
@@ -44,33 +40,6 @@ export const Register = () => {
       setError(err.response?.data?.message || 'Registration failed.');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleGoogleSignUp = async (targetEmail, targetName) => {
-    const finalEmail = targetEmail || googleEmail;
-    if (!finalEmail) return;
-
-    setGoogleLoading(true);
-    setError('');
-
-    try {
-      const res = await loginWithGoogle({
-        email: finalEmail,
-        name: targetName || finalEmail.split('@')[0],
-        role: form.role
-      });
-
-      if (res.success) {
-        setShowGoogleModal(false);
-        navigate('/');
-      } else {
-        setError(res.message || 'Google Sign-Up failed.');
-      }
-    } catch (err) {
-      setError(err.response?.data?.message || 'Google Sign-Up failed.');
-    } finally {
-      setGoogleLoading(false);
     }
   };
 
@@ -185,7 +154,7 @@ export const Register = () => {
             <button
               type="submit"
               className="btn btn-primary btn-lg w-full"
-              disabled={loading || googleLoading}
+              disabled={loading}
             >
               {loading
                 ? 'Creating Account...'
@@ -195,131 +164,29 @@ export const Register = () => {
             </button>
           </form>
 
-          {/* OR SIGN UP WITH GOOGLE */}
+          {/* OR CONTINUE WITH GOOGLE */}
           <div className="auth-divider">
-            <span>OR SIGN UP WITH</span>
+            <span>OR CONTINUE WITH</span>
           </div>
 
-          <button
-            type="button"
-            className="btn-google"
-            onClick={() => setShowGoogleModal(true)}
-            disabled={loading || googleLoading}
-          >
-            <svg className="google-icon" viewBox="0 0 24 24">
-              <path
-                fill="#4285F4"
-                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-              />
-            </svg>
-            <span>
-              {googleLoading
-                ? 'Connecting to Google...'
-                : form.role === 'organizer'
-                ? 'Sign up as Organizer with Google'
-                : 'Sign up with Google'}
-            </span>
-          </button>
+          <GoogleAuthButton
+            role={form.role}
+            redirectTo="/"
+            label={
+              form.role === 'organizer'
+                ? 'Continue as Organizer with Google'
+                : 'Continue with Google'
+            }
+            mode="signup"
+            disabled={loading}
+            onError={setError}
+          />
 
           <p className="auth-switch">
             Already have an account? <Link to="/login">Sign in →</Link>
           </p>
         </div>
       </div>
-
-      {/* GOOGLE SIGN-UP MODAL */}
-      {showGoogleModal && (
-        <div className="google-modal-backdrop" onClick={() => setShowGoogleModal(false)}>
-          <div className="google-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="google-modal-header">
-              <svg className="google-icon-large" viewBox="0 0 24 24">
-                <path
-                  fill="#4285F4"
-                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                />
-                <path
-                  fill="#34A853"
-                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                />
-                <path
-                  fill="#FBBC05"
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                />
-                <path
-                  fill="#EA4335"
-                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                />
-              </svg>
-              <h3>Join with Google</h3>
-              <p className="google-sub">
-                Creating account as:{' '}
-                <strong>
-                  {form.role === 'organizer' ? '🎪 Event Organizer' : '🎟️ Attendee'}
-                </strong>
-              </p>
-            </div>
-
-            <div className="google-account-list">
-              <button
-                type="button"
-                className="google-acc-btn"
-                onClick={() => handleGoogleSignUp('user@eventhub.com', 'EventHub Demo User')}
-              >
-                <div className="g-avatar">E</div>
-                <div className="g-acc-info">
-                  <strong>EventHub Demo User</strong>
-                  <span>user@eventhub.com</span>
-                </div>
-                <span className="material-icons g-arrow">arrow_forward</span>
-              </button>
-
-              <div className="google-custom-box">
-                <label>Or continue with your Google Account:</label>
-                <div className="g-input-row">
-                  <input
-                    type="email"
-                    value={googleEmail}
-                    onChange={(e) => setGoogleEmail(e.target.value)}
-                    placeholder="name@gmail.com"
-                    className="form-control"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') handleGoogleSignUp();
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => handleGoogleSignUp()}
-                    disabled={!googleEmail.trim() || googleLoading}
-                  >
-                    Join
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              className="google-cancel-btn"
-              onClick={() => setShowGoogleModal(false)}
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

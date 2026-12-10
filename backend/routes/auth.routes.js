@@ -1,8 +1,44 @@
 const express = require('express');
 const router  = express.Router();
+const https   = require('https');
+const crypto  = require('crypto');
 const jwt     = require('jsonwebtoken');
 const User    = require('../models/User');
 const { protect } = require('../middleware/auth');
+const cache   = require('../utils/cache');
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function fetchJson(url, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { headers, timeout: 6000 }, (res) => {
+      let body = '';
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => {
+        try {
+          const parsed = JSON.parse(body || '{}');
+          resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, data: parsed });
+        } catch {
+          reject(new Error('Invalid JSON response from Google OAuth'));
+        }
+      });
+    });
+    req.on('timeout', () => {
+      req.destroy(new Error('Google verification request timed out'));
+    });
+    req.on('error', reject);
+  });
+}
+
+function formatNameFromEmail(email) {
+  const local = (email || '').split('@')[0] || 'User';
+  const cleaned = local
+    .replace(/[._-]+/g, ' ')
+    .replace(/\d+$/g, '')
+    .trim();
+  if (!cleaned) return 'EventHub User';
+  return cleaned.replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
 
 const signToken = (id) => jwt.sign(
   { id },
@@ -43,29 +79,94 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// POST /api/auth/google — Google Sign-In & Sign-Up
+// GET /api/auth/google/config — expose public OAuth Client ID if configured
+router.get('/google/config', (req, res) => {
+  const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+  res.json({
+    success: true,
+    enabled: Boolean(clientId),
+    clientId: clientId || null
+  });
+});
+
+// POST /api/auth/google — Google Sign-In & Sign-Up (supports verified Google OAuth tokens + clean dev fallback)
 router.post('/google', async (req, res) => {
   try {
-    const { email, name, avatar, role } = req.body;
-    if (!email) {
-      return res.status(400).json({ success: false, message: 'Google email is required' });
+    const { idToken, credential, accessToken, email, name, avatar, role } = req.body;
+    const configuredClientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+    const rawIdToken = idToken || credential;
+
+    let cleanEmail = '';
+    let verifiedName = '';
+    let verifiedAvatar = '';
+
+    if (rawIdToken) {
+      const tokenResp = await fetchJson(
+        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(rawIdToken)}`
+      );
+      const info = tokenResp.data;
+      if (!tokenResp.ok || !info.email) {
+        return res.status(401).json({ success: false, message: 'Invalid or expired Google credential.' });
+      }
+      if (info.email_verified !== true && info.email_verified !== 'true') {
+        return res.status(401).json({ success: false, message: 'Google account email is not verified.' });
+      }
+      if (configuredClientId && info.aud !== configuredClientId) {
+        return res.status(401).json({ success: false, message: 'Google token client ID mismatch.' });
+      }
+      cleanEmail = info.email.trim().toLowerCase();
+      verifiedName = (info.name || formatNameFromEmail(cleanEmail)).trim();
+      verifiedAvatar = info.picture || '';
+    } else if (accessToken) {
+      const profileResp = await fetchJson(
+        'https://www.googleapis.com/oauth2/v3/userinfo',
+        { Authorization: `Bearer ${accessToken}` }
+      );
+      const info = profileResp.data;
+      if (!profileResp.ok || !info.email) {
+        return res.status(401).json({ success: false, message: 'Invalid or expired Google access token.' });
+      }
+      if (info.email_verified === false) {
+        return res.status(401).json({ success: false, message: 'Google account email is not verified.' });
+      }
+      cleanEmail = info.email.trim().toLowerCase();
+      verifiedName = (info.name || formatNameFromEmail(cleanEmail)).trim();
+      verifiedAvatar = info.picture || '';
+    } else {
+      if (configuredClientId) {
+        return res.status(401).json({
+          success: false,
+          message: 'Google Sign-In verification token is required.'
+        });
+      }
+      if (!email || !EMAIL_REGEX.test(email.trim())) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please provide a valid Google email address.'
+        });
+      }
+      cleanEmail = email.trim().toLowerCase();
+      verifiedName = (name && name.trim()) ? name.trim() : formatNameFromEmail(cleanEmail);
+      verifiedAvatar = avatar || '';
     }
 
-    const cleanEmail = email.trim().toLowerCase();
     let user = await User.findOne({ email: cleanEmail });
 
     if (!user) {
-      // Auto-register via Google Sign-In
       const assignedRole = role === 'organizer' ? 'organizer' : 'user';
-      const randomPass = Math.random().toString(36).slice(-10) + 'Aa1!';
+      const randomPass = crypto.randomBytes(16).toString('hex') + 'Aa1!';
       user = await User.create({
-        name: (name || cleanEmail.split('@')[0]).trim(),
+        name: verifiedName,
         email: cleanEmail,
         password: randomPass,
         role: assignedRole,
-        avatar: avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(name || 'User')}&background=random`,
+        avatar: verifiedAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(verifiedName)}&background=random`,
         phone: ''
       });
+      await cache.del('admin:stats');
+    } else if (verifiedAvatar && (!user.avatar || user.avatar.includes('ui-avatars.com'))) {
+      user.avatar = verifiedAvatar;
+      await user.save();
     }
 
     const token = signToken(user._id);
