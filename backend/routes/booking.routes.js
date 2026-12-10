@@ -7,6 +7,7 @@ const Razorpay = require('razorpay');
 const crypto   = require('crypto');
 const { sendBookingConfirmationEmail, sendBookingCancellationEmail } = require('../utils/mailer');
 const { generateTicketPdf }           = require('../utils/ticketPdf');
+const cache                           = require('../utils/cache');
 
 const getRazorpayInstance = () => {
   return new Razorpay({
@@ -168,6 +169,8 @@ router.post('/verify-payment', protect, async (req, res) => {
       .populate('event', 'title date location price image category isFree')
       .populate('user',  'name email phone');
 
+    await cache.invalidateEventCaches(event._id);
+
     // Send instant confirmation email with attached PDF ticket asynchronously
     sendBookingConfirmationEmail({
       booking: populated,
@@ -324,6 +327,7 @@ router.post('/:id/refund', protect, async (req, res) => {
     await Event.findByIdAndUpdate(booking.event, {
       $inc: { availableTickets: booking.quantity, revenue: -booking.totalAmount }
     });
+    await cache.invalidateEventCaches(booking.event);
 
     const populated = await Booking.findById(booking._id)
       .populate('event', 'title date location price image category isFree')
@@ -398,6 +402,7 @@ router.post('/', protect, async (req, res) => {
       event.participants.push(req.user._id);
     }
     await event.save();
+    await cache.invalidateEventCaches(event._id);
 
     const populated = await Booking.findById(booking._id)
       .populate('event', 'title date location price image category isFree')
@@ -484,6 +489,7 @@ router.put('/:id/cancel', protect, async (req, res) => {
     await Event.findByIdAndUpdate(eventId, {
       $inc: { availableTickets: booking.quantity }
     });
+    await cache.invalidateEventCaches(eventId);
 
     // Send cancellation email notification asynchronously
     sendBookingCancellationEmail({
@@ -555,6 +561,7 @@ router.put('/:id', protect, async (req, res) => {
     booking.quantity    = newQty;
     booking.totalAmount = event.isFree ? 0 : event.price * newQty;
     await booking.save();
+    await cache.invalidateEventCaches(event._id);
 
     const populated = await Booking.findById(booking._id)
       .populate('event', 'title date location price image category isFree')

@@ -2,6 +2,7 @@ const { GoogleGenerativeAI } = require('@google/generative-ai');
 const Event = require('../models/Event');
 const Booking = require('../models/Booking');
 const User = require('../models/User');
+const cache = require('../utils/cache');
 
 function getGenAI() {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -52,26 +53,29 @@ const CATEGORY_PATTERNS = [
  */
 async function fetchAnnotatedActiveEvents() {
   try {
-    const raw = await Event.find({ status: 'active' })
-      .select('title description category date location image price isFree totalTickets availableTickets tags isOnline')
-      .sort({ date: 1 })
-      .limit(150)
-      .maxTimeMS(4000)
-      .lean();
+    const { value } = await cache.getOrSet('ai:events:active', 60, async () => {
+      const raw = await Event.find({ status: 'active' })
+        .select('title description category date location image price isFree totalTickets availableTickets tags isOnline')
+        .sort({ date: 1 })
+        .limit(150)
+        .maxTimeMS(4000)
+        .lean();
 
-    return raw.map((e) => {
-      const total = Number(e.totalTickets) || 0;
-      const avail = Number(e.availableTickets) || 0;
-      const sold = Math.max(0, total - avail);
-      const soldPercent = total > 0 ? Math.round((sold / total) * 100) : 0;
-      const isBestseller = sold >= 300 || soldPercent >= 38;
-      return {
-        ...e,
-        ticketsSold: sold,
-        soldPercent,
-        isBestseller
-      };
+      return raw.map((e) => {
+        const total = Number(e.totalTickets) || 0;
+        const avail = Number(e.availableTickets) || 0;
+        const sold = Math.max(0, total - avail);
+        const soldPercent = total > 0 ? Math.round((sold / total) * 100) : 0;
+        const isBestseller = sold >= 300 || soldPercent >= 38;
+        return {
+          ...e,
+          ticketsSold: sold,
+          soldPercent,
+          isBestseller
+        };
+      });
     });
+    return value || [];
   } catch (err) {
     console.warn('[AI CONTEXT] Event query skipped:', err.message);
     return [];

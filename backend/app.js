@@ -1,12 +1,23 @@
-const express = require('express');
-const cors    = require('cors');
-const dotenv  = require('dotenv');
+const express     = require('express');
+const cors        = require('cors');
+const dotenv      = require('dotenv');
+const compression = require('compression');
+const helmet      = require('helmet');
+const cache       = require('./utils/cache');
+const { apiLimiter, authLimiter, aiLimiter } = require('./middleware/scaling');
 
 dotenv.config();
 
 const app = express();
+app.set('trust proxy', 1);
 
-app.use(cors({ origin: 'http://localhost:4200', credentials: true }));
+app.use(helmet({ crossOriginResourcePolicy: false }));
+app.use(compression());
+app.use(cors({
+  origin: 'http://localhost:4200',
+  credentials: true,
+  exposedHeaders: ['X-Cache', 'X-Cache-Engine']
+}));
 app.use(express.json({
   verify: (req, res, buf) => {
     req.rawBody = buf ? buf.toString('utf8') : '';
@@ -14,18 +25,34 @@ app.use(express.json({
 }));
 app.use(express.urlencoded({ extended: true }));
 
+app.use('/api', apiLimiter);
+
 // Routes
-app.use('/api/auth',     require('./routes/auth.routes'));
+app.use('/api/auth',     authLimiter, require('./routes/auth.routes'));
 app.use('/api/events',   require('./routes/events.routes'));
 app.use('/api/admin',    require('./routes/admin.routes'));
 app.use('/api/feedback', require('./routes/feedback.routes'));
 app.use('/api/queries',  require('./routes/queries.routes'));
 app.use('/api/bookings', require('./routes/booking.routes'));
 app.use('/api/comments', require('./routes/comment.routes'));
-app.use('/api/ai',       require('./routes/ai.routes'));
+app.use('/api/ai',       aiLimiter, require('./routes/ai.routes'));
 
-// Health check
-app.get('/api/health', (req, res) => res.json({ status: 'EventHub API running' }));
+// Health & cache telemetry
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'EventHub API running',
+    uptimeSeconds: Math.round(process.uptime()),
+    workerPid: process.pid,
+    cache: cache.getMetrics()
+  });
+});
+
+app.get('/api/health/cache', (req, res) => {
+  res.json({
+    success: true,
+    ...cache.getMetrics()
+  });
+});
 
 // Seed
 app.get('/api/seed', async (req, res) => {

@@ -3,6 +3,7 @@ const router  = express.Router();
 const Event   = require('../models/Event');
 const Participant = require('../models/Participant');
 const { protect, adminOnly } = require('../middleware/auth');
+const cache   = require('../utils/cache');
 
 // Helper: auto-complete past events periodically in background (non-blocking)
 let lastSyncTime = 0;
@@ -129,33 +130,54 @@ router.get('/', async (req, res) => {
     const limitNum = Math.max(1, Number(limit) || 10);
     const skip = (pageNum - 1) * limitNum;
 
-    if (bestseller === 'true') {
-      const allMatched = await Event.find(filter)
-        .populate('organizer', 'name email avatar')
-        .lean();
+    const cacheKey = `events:list:${JSON.stringify({
+      category: category || '',
+      status: status || 'active',
+      search: (search || '').trim().toLowerCase(),
+      location: (location || '').trim().toLowerCase(),
+      budget: budget || '',
+      minPrice: minPrice ?? '',
+      maxPrice: maxPrice ?? '',
+      isFree: isFree ?? '',
+      isOnline: isOnline ?? '',
+      bestseller: bestseller || '',
+      page: pageNum,
+      limit: limitNum
+    })}`;
 
-      const annotated = annotateBestsellerFlags(allMatched)
-        .sort((a, b) => (b.ticketsSold - a.ticketsSold) || (b.soldPercent - a.soldPercent) || (new Date(a.date) - new Date(b.date)));
+    const { value: payload, hit, engine } = await cache.getOrSet(cacheKey, 45, async () => {
+      if (bestseller === 'true') {
+        const allMatched = await Event.find(filter)
+          .populate('organizer', 'name email avatar')
+          .lean();
 
-      const bestsellersOnly = annotated.filter((e, idx) => e.isBestseller || idx < 12)
-        .map((e) => ({ ...e, isBestseller: true }));
+        const annotated = annotateBestsellerFlags(allMatched)
+          .sort((a, b) => (b.ticketsSold - a.ticketsSold) || (b.soldPercent - a.soldPercent) || (new Date(a.date) - new Date(b.date)));
 
-      const paged = bestsellersOnly.slice(skip, skip + limitNum);
-      return res.json({ success: true, total: bestsellersOnly.length, page: pageNum, events: paged });
-    }
+        const bestsellersOnly = annotated.filter((e, idx) => e.isBestseller || idx < 12)
+          .map((e) => ({ ...e, isBestseller: true }));
 
-    const [total, rawEvents] = await Promise.all([
-      Event.countDocuments(filter),
-      Event.find(filter)
-        .populate('organizer', 'name email avatar')
-        .sort({ date: 1 })
-        .skip(skip)
-        .limit(limitNum)
-        .lean()
-    ]);
+        const paged = bestsellersOnly.slice(skip, skip + limitNum);
+        return { success: true, total: bestsellersOnly.length, page: pageNum, events: paged };
+      }
 
-    const events = annotateBestsellerFlags(rawEvents);
-    res.json({ success: true, total, page: pageNum, events });
+      const [total, rawEvents] = await Promise.all([
+        Event.countDocuments(filter),
+        Event.find(filter)
+          .populate('organizer', 'name email avatar')
+          .sort({ date: 1 })
+          .skip(skip)
+          .limit(limitNum)
+          .lean()
+      ]);
+
+      const events = annotateBestsellerFlags(rawEvents);
+      return { success: true, total, page: pageNum, events };
+    });
+
+    res.set('X-Cache', hit ? 'HIT' : 'MISS');
+    res.set('X-Cache-Engine', engine);
+    res.json(payload);
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -169,21 +191,30 @@ router.get('/suggestions', async (req, res) => {
       return res.json({ success: true, suggestions: [] });
     }
     const query = q.trim();
-    const searchRegex = new RegExp(query, 'i');
-    const filter = {
-      status: 'active',
-      $or: [
-        { title: searchRegex },
-        { category: searchRegex },
-        { location: searchRegex },
-        { tags: { $in: [searchRegex] } }
-      ]
-    };
-    const suggestions = await Event.find(filter)
-      .select('title category location date image price isFree')
-      .sort({ date: 1 })
-      .limit(6);
+    const { value: suggestions, hit, engine } = await cache.getOrSet(
+      `events:suggestions:${query.toLowerCase()}`,
+      60,
+      async () => {
+        const searchRegex = new RegExp(query, 'i');
+        const filter = {
+          status: 'active',
+          $or: [
+            { title: searchRegex },
+            { category: searchRegex },
+            { location: searchRegex },
+            { tags: { $in: [searchRegex] } }
+          ]
+        };
+        return Event.find(filter)
+          .select('title category location date image price isFree')
+          .sort({ date: 1 })
+          .limit(6)
+          .lean();
+      }
+    );
 
+    res.set('X-Cache', hit ? 'HIT' : 'MISS');
+    res.set('X-Cache-Engine', engine);
     res.json({ success: true, suggestions });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -193,11 +224,22 @@ router.get('/suggestions', async (req, res) => {
 // GET /api/events/:id
 router.get('/:id', async (req, res) => {
   try {
-    await syncEventStatus(true); // instant check on single event fetch
-    const eventDoc = await Event.findById(req.params.id)
-      .populate('organizer', 'name email avatar');
-    if (!eventDoc) return res.status(404).json({ success: false, message: 'Event not found' });
-    const [event] = annotateBestsellerFlags([eventDoc]);
+    const { value: event, hit, engine } = await cache.getOrSet(
+      `events:detail:${req.params.id}`,
+      60,
+      async () => {
+        await syncEventStatus(true); // instant check on single event fetch
+        const eventDoc = await Event.findById(req.params.id)
+          .populate('organizer', 'name email avatar')
+          .lean();
+        if (!eventDoc) return null;
+        const [annotated] = annotateBestsellerFlags([eventDoc]);
+        return annotated;
+      }
+    );
+    res.set('X-Cache', hit ? 'HIT' : 'MISS');
+    res.set('X-Cache-Engine', engine);
+    if (!event) return res.status(404).json({ success: false, message: 'Event not found' });
     res.json({ success: true, event });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -242,6 +284,7 @@ router.post('/', protect, async (req, res) => {
     });
 
     console.log(`[EventHub] Event created by ${req.user.name} (${req.user.role}): "${event.title}" [Status: ${event.status}]`);
+    await cache.invalidateEventCaches(event._id);
 
     res.status(201).json({
       success: true,
@@ -283,6 +326,7 @@ router.put('/:id/status', protect, async (req, res) => {
 
     event.status = status;
     await event.save();
+    await cache.invalidateEventCaches(event._id);
 
     const actionName = status === 'withdrawn' ? 'withdrawn' : status === 'cancelled' ? 'cancelled' : status;
     console.log(`[EventHub] ${isAdmin ? 'Admin' : 'Organizer'} ${req.user.name} marked event "${event.title}" as ${status}`);
@@ -317,6 +361,7 @@ router.put('/:id', protect, async (req, res) => {
     }
 
     const event = await Event.findByIdAndUpdate(req.params.id, updateData, { new: true, runValidators: true });
+    await cache.invalidateEventCaches(req.params.id);
     res.json({ success: true, event, message: !isAdmin ? 'Event updated and sent for Admin review.' : 'Event updated.' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -337,6 +382,7 @@ router.delete('/:id', protect, async (req, res) => {
     }
 
     await Event.findByIdAndDelete(req.params.id);
+    await cache.invalidateEventCaches(req.params.id);
     res.json({ success: true, message: 'Event deleted successfully' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -359,6 +405,7 @@ router.post('/:id/register', protect, async (req, res) => {
     event.participants.push(req.user._id);
     event.revenue += totalPaid;
     await event.save();
+    await cache.invalidateEventCaches(event._id);
 
     res.json({ success: true, message: 'Registered successfully' });
   } catch (err) {

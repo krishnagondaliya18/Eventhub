@@ -5,6 +5,7 @@ const Event = require('../models/Event');
 const Participant = require('../models/Participant');
 const Feedback = require('../models/Feedback');
 const { protect, adminOnly } = require('../middleware/auth');
+const cache = require('../utils/cache');
 
 // All admin routes are protected
 router.use(protect, adminOnly);
@@ -12,45 +13,51 @@ router.use(protect, adminOnly);
 // GET /api/admin/stats
 router.get('/stats', async (req, res) => {
   try {
-    const [totalUsers, totalOrganizers, totalEvents, pendingEvents, totalParticipants, totalAdmins, feedbackCount, pendingQueries] = await Promise.all([
-      User.countDocuments({ role: 'user' }),
-      User.countDocuments({ role: 'organizer' }),
-      Event.countDocuments(),
-      Event.countDocuments({ status: 'pending' }),
-      Participant.countDocuments(),
-      User.countDocuments({ role: 'admin' }),
-      Feedback.countDocuments({ type: 'feedback' }),
-      Feedback.countDocuments({ type: 'query', status: 'pending' }),
-    ]);
+    const { value: payload, hit, engine } = await cache.getOrSet('admin:stats', 30, async () => {
+      const [totalUsers, totalOrganizers, totalEvents, pendingEvents, totalParticipants, totalAdmins, feedbackCount, pendingQueries] = await Promise.all([
+        User.countDocuments({ role: 'user' }),
+        User.countDocuments({ role: 'organizer' }),
+        Event.countDocuments(),
+        Event.countDocuments({ status: 'pending' }),
+        Participant.countDocuments(),
+        User.countDocuments({ role: 'admin' }),
+        Feedback.countDocuments({ type: 'feedback' }),
+        Feedback.countDocuments({ type: 'query', status: 'pending' }),
+      ]);
 
-    // Revenue stats
-    const revenueResult = await Event.aggregate([{ $group: { _id: null, total: { $sum: '$revenue' } } }]);
-    const totalRevenue = revenueResult[0]?.total || 0;
+      // Revenue stats
+      const revenueResult = await Event.aggregate([{ $group: { _id: null, total: { $sum: '$revenue' } } }]);
+      const totalRevenue = revenueResult[0]?.total || 0;
 
-    // Events by category
-    const eventsByCategory = await Event.aggregate([
-      { $group: { _id: '$category', count: { $sum: 1 } } },
-      { $sort: { count: -1 } }
-    ]);
+      // Events by category
+      const eventsByCategory = await Event.aggregate([
+        { $group: { _id: '$category', count: { $sum: 1 } } },
+        { $sort: { count: -1 } }
+      ]);
 
-    // Monthly participants (last 7 months)
-    const monthlyData = await Participant.aggregate([
-      {
-        $group: {
-          _id: { month: { $month: '$registeredAt' }, year: { $year: '$registeredAt' } },
-          count: { $sum: 1 }
-        }
-      },
-      { $sort: { '_id.year': -1, '_id.month': -1 } },
-      { $limit: 7 }
-    ]);
+      // Monthly participants (last 7 months)
+      const monthlyData = await Participant.aggregate([
+        {
+          $group: {
+            _id: { month: { $month: '$registeredAt' }, year: { $year: '$registeredAt' } },
+            count: { $sum: 1 }
+          }
+        },
+        { $sort: { '_id.year': -1, '_id.month': -1 } },
+        { $limit: 7 }
+      ]);
 
-    res.json({
-      success: true,
-      stats: { totalUsers, totalOrganizers, totalEvents, pendingEvents, totalParticipants, totalAdmins, totalRevenue, feedbackCount, pendingQueries },
-      eventsByCategory,
-      monthlyData
+      return {
+        success: true,
+        stats: { totalUsers, totalOrganizers, totalEvents, pendingEvents, totalParticipants, totalAdmins, totalRevenue, feedbackCount, pendingQueries },
+        eventsByCategory,
+        monthlyData
+      };
     });
+
+    res.set('X-Cache', hit ? 'HIT' : 'MISS');
+    res.set('X-Cache-Engine', engine);
+    res.json(payload);
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -69,6 +76,7 @@ router.get('/users', async (req, res) => {
 router.post('/users', async (req, res) => {
   try {
     const user = await User.create(req.body);
+    await cache.del('admin:stats');
     res.status(201).json({ success: true, user });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -79,6 +87,7 @@ router.put('/users/:id', async (req, res) => {
   try {
     const { password, ...data } = req.body;
     const user = await User.findByIdAndUpdate(req.params.id, data, { new: true });
+    await cache.del('admin:stats');
     res.json({ success: true, user });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -88,6 +97,7 @@ router.put('/users/:id', async (req, res) => {
 router.delete('/users/:id', async (req, res) => {
   try {
     await User.findByIdAndDelete(req.params.id);
+    await cache.del('admin:stats');
     res.json({ success: true, message: 'User deleted' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -122,6 +132,7 @@ router.get('/feedback', async (req, res) => {
 router.put('/feedback/:id', async (req, res) => {
   try {
     const item = await Feedback.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    await cache.del('admin:stats');
     res.json({ success: true, item });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
